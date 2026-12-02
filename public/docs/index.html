@@ -44,13 +44,13 @@
       .format { margin-top: 26px; padding-top: 3px; }
       .format h2 { margin-top: 28px; }
       .footer { margin-top: 42px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-      @media (max-width: 720px) { .topbar-inner, .layout { width: min(100% - 28px, 600px); } .topnav { gap: 12px; } .topnav a:nth-child(2) { display: none; } .layout { display: block; } .sidebar { position: static; display: flex; gap: 7px; overflow-x: auto; padding: 15px 0 0; white-space: nowrap; } .sidebar strong { display: none; } .sidebar a { border-left: 0; border-bottom: 2px solid transparent; } .steps { grid-template-columns: 1fr; } main { padding-top: 28px; } h1 { font-size: 32px; } th { width: 115px; } }
+      @media (max-width: 720px) { .topbar-inner, .layout { width: min(100% - 28px, 600px); } .topnav { gap: 12px; } .topnav a:nth-child(3) { display: none; } .layout { display: block; } .sidebar { position: static; display: flex; gap: 7px; overflow-x: auto; padding: 15px 0 0; white-space: nowrap; } .sidebar strong { display: none; } .sidebar a { border-left: 0; border-bottom: 2px solid transparent; } .steps { grid-template-columns: 1fr; } main { padding-top: 28px; } h1 { font-size: 32px; } th { width: 115px; } }
     </style>
   </head>
   <body>
-    <header class="topbar"><div class="topbar-inner"><a class="brand" href="/" id="brand"><img id="site-logo" alt="" /><span id="brand-name">API 接入文档</span><small>API 接入文档</small></a><nav class="topnav"><a href="#openai">OpenAI 格式</a><a href="#claude">Claude 格式</a><a href="#gemini">Gemini 格式</a><a href="/console">工作台</a></nav></div></header>
+    <header class="topbar"><div class="topbar-inner"><a class="brand" href="/" id="brand"><img id="site-logo" alt="" /><span id="brand-name">API 接入文档</span><small>API 接入文档</small></a><nav class="topnav"><a href="#openai">OpenAI 格式</a><a href="#images">图片生成</a><a href="#claude">Claude 格式</a><a href="#gemini">Gemini 格式</a><a href="/console">工作台</a></nav></div></header>
     <div class="layout">
-      <aside class="sidebar" aria-label="目录"><strong>快速跳转</strong><a href="#start">开始前准备</a><a href="#models">查询模型</a><a href="#openai">OpenAI 格式</a><a href="#claude">Claude 格式</a><a href="#gemini">Gemini 格式</a><a href="#extras">Embeddings / Rerank</a><a href="#choose">不知道怎么选</a><a href="#help">调用失败</a></aside>
+      <aside class="sidebar" aria-label="目录"><strong>快速跳转</strong><a href="#start">开始前准备</a><a href="#models">查询模型</a><a href="#openai">OpenAI 格式</a><a href="#images">图片生成 / 编辑</a><a href="#claude">Claude 格式</a><a href="#gemini">Gemini 格式</a><a href="#extras">Embeddings / Rerank</a><a href="#choose">不知道怎么选</a><a href="#help">调用失败</a></aside>
       <main>
         <section class="hero" id="start">
           <div class="eyebrow">模型接入</div>
@@ -134,6 +134,91 @@
       {"parts": [{"text": "你好"}]}
     ]
   }'</code></pre>
+        </section>
+
+        <section class="format" id="images">
+          <h2>图片生成与参考图编辑</h2>
+          <p>图片接口使用工作台创建的同一个 API 密钥。调用前先在「模型广场」确认模型名称和密钥分组权限；能否生成或编辑图片，取决于所选模型及对应上游渠道实际支持的能力。</p>
+          <div class="hint"><strong>先选对格式：</strong>OpenAI 兼容图片模型使用下方的 <code>/v1/images/generations</code> 和 <code>/v1/images/edits</code>；Gemini 原生图片模型使用 <code>/v1beta/models/{model}:generateContent</code>。不要把不同协议的图片字段混在同一个请求里。Claude 文本接口不是图片生成/编辑接口。</div>
+
+          <h3>OpenAI 格式：文生图</h3>
+          <p>接口：<code>POST /v1/images/generations</code>。<code>model</code> 和 <code>prompt</code> 必填；<code>size</code> 表示画布尺寸，<code>quality</code> 表示质量档位。可选值因模型和上游而异，不支持的参数不要填写。</p>
+          <pre><code>curl https://你的站点域名/v1/images/generations \
+  -H "Authorization: Bearer 你的访问密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "模型广场里的图片模型名称",
+    "prompt": "一只坐在窗边的橘猫，柔和的午后阳光，写实摄影",
+    "size": "1024x1024",
+    "quality": "high",
+    "n": 1
+  }'</code></pre>
+          <p>常见尺寸示例为 <code>1024x1024</code>（方图）、<code>1536x1024</code>（横图）、<code>1024x1536</code>（竖图）；实际支持值以模型和上游为准。响应图片通常在 <code>data[].url</code> 或 <code>data[].b64_json</code> 中，客户端应按实际返回处理。</p>
+
+          <h3>OpenAI 格式：上传参考图进行编辑</h3>
+          <p>接口：<code>POST /v1/images/edits</code>。使用 <code>multipart/form-data</code> 上传本地图片；curl 会自动设置 multipart 边界，不要额外指定 JSON 的 Content-Type。</p>
+          <pre><code>curl https://你的站点域名/v1/images/edits \
+  -H "Authorization: Bearer 你的访问密钥" \
+  -F "model=模型广场里的图片模型名称" \
+  -F "prompt=保留人物面容和衣服，把背景替换成樱花公园" \
+  -F "image[]=@./reference.png;type=image/png" \
+  -F "size=1024x1536" \
+  -F "n=1"</code></pre>
+          <p>多张参考图可以重复添加文件字段。将下面两行加入上方完整命令，并删除原来的单图字段：</p>
+          <pre><code>  -F "image[]=@./person.png;type=image/png" \
+  -F "image[]=@./clothes.png;type=image/png"</code></pre>
+          <p>也可以用 JSON 传入公网可访问的图片 URL 或 Data URL：</p>
+          <pre><code>curl https://你的站点域名/v1/images/edits \
+  -H "Authorization: Bearer 你的访问密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "模型广场里的图片模型名称",
+    "prompt": "把商品背景改成浅灰色摄影棚，保持商品外观不变",
+    "images": [
+      {"image_url": "https://example.com/reference.png"}
+    ],
+    "size": "1024x1024",
+    "n": 1
+  }'</code></pre>
+          <p>JSON 图片字段是 <code>images[].image_url</code>，不是 multipart 的 <code>image[]</code>。Data URL 格式为 <code>data:image/png;base64,完整图片Base64</code>；URL 图片必须能被上游服务访问。</p>
+
+          <h3>Gemini 原生格式：文生图</h3>
+          <p>仅选择模型广场中实际支持图片输出的 Gemini 模型。原生 Gemini 接口使用模型名作为 URL 的一部分，并在 <code>responseModalities</code> 中请求图片：</p>
+          <pre><code>curl https://你的站点域名/v1beta/models/MODEL_NAME:generateContent \
+  -H "x-goog-api-key: 你的访问密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "contents": [{
+      "role": "user",
+      "parts": [{"text": "生成一张樱花公园的春日风景图，柔和自然光"}]
+    }],
+    "generationConfig": {
+      "responseModalities": ["TEXT", "IMAGE"]
+    }
+  }'</code></pre>
+
+          <h3>Gemini 原生格式：参考图编辑</h3>
+          <p>图生图也调用 <code>generateContent</code>，在同一条用户内容中同时传提示词与图片。把 URL 中的 <code>MODEL_NAME</code> 替换成模型广场的实际模型名称。<code>inlineData.data</code> 填纯 Base64，不包含 <code>data:image/...;base64,</code> 前缀。</p>
+          <pre><code>curl https://你的站点域名/v1beta/models/MODEL_NAME:generateContent \
+  -H "x-goog-api-key: 你的访问密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "contents": [{
+      "role": "user",
+      "parts": [
+        {"text": "保留人物面容和衣服，把背景替换成樱花公园"},
+        {"inlineData": {
+          "mimeType": "image/png",
+          "data": "这里替换为图片文件的纯Base64内容"
+        }}
+      ]
+    }],
+    "generationConfig": {
+      "responseModalities": ["TEXT", "IMAGE"]
+    }
+  }'</code></pre>
+          <p>Gemini 原生响应中的图片通常位于 <code>candidates[].content.parts[].inlineData.data</code>，具体结构由模型和上游决定。若模型或上游不支持输入图片，图生图请求会失败；建议先用小图片和简单提示词测试。</p>
+          <p><strong>费用与上传：</strong>图片调用按工作台该模型的计费规则扣费；大图会增加请求体大小和处理时间。遇到 413 请缩小图片或减少参考图；参数错误时核对模型能力与协议格式。不要重复提交状态不明的请求，先查使用记录。</p>
         </section>
 
         <section id="extras">

@@ -57,6 +57,10 @@ test('the dev server forwards admin pages and assets without loading the custome
   const docs = await fetch(`${origin}/docs/`);
   assert.equal(docs.status, 200);
   assert.match(docs.headers.get('content-type'), /text\/html/);
-  assert.match(await docs.text(), /API 接入文档/);
+  const docsHtml = await docs.text();
+  assert.match(docsHtml, /API 接入文档/);
+  assert.match(docsHtml, /v1\/images\/generations/);
+  assert.match(docsHtml, /v1\/images\/edits/);
+  assert.match(docsHtml, /inlineData/);
   assert.deepEqual(requests, [...responses.keys()]);
 });
