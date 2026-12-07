@@ -148,7 +148,7 @@
 .mp-balance-amount { display: inline-block; max-width: 100%; color: inherit; font-weight: 500; overflow-wrap: anywhere; }
 .mp-layout {
   display: grid;
-  grid-template-columns: minmax(210px, 226px) minmax(0, 1fr);
+  grid-template-columns: minmax(230px, 260px) minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
   min-width: 0;
@@ -219,7 +219,7 @@
 .mp-route:hover { background: #fbf7f3; }
 .mp-route.selected { color: #332c27; background: transparent; box-shadow: none; }
 .mp-route.selected::before { position: absolute; top: 8px; bottom: 8px; left: 3px; width: 3px; border-radius: 2px; background: var(--mp-coral); content: ''; }
-.mp-group-name { min-width: 0; overflow: hidden; color: #554a41; font-size: 11px; font-weight: 550; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.mp-group-name { min-width: 0; color: #554a41; font-size: 11px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }
 .mp-route.selected .mp-group-name { color: #332c27; font-weight: 650; }
 .mp-group-count { color: #9a9187; font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mp-group-rate { padding: 2px 5px; }
