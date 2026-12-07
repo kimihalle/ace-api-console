@@ -376,11 +376,17 @@ func RequestWaffoPancakePay(c *gin.Context) {
 		paymentError(c, common.NewMessage("Payment amount is too low"))
 		return
 	}
+	bonusQuota, err := topUpBonusQuotaForOrder(c, req.Amount)
+	if err != nil {
+		paymentError(c, err)
+		return
+	}
 
 	tradeNo := fmt.Sprintf("WAFFO_PANCAKE-%d-%d-%s", id, time.Now().UnixMilli(), randstr.String(6))
 	topUp := &model.TopUp{
 		DeliveryMode:     c.GetString("store_delivery_mode"),
 		CreditedQuota:    c.GetInt("store_quota"),
+		BonusQuota:       bonusQuota,
 		CheckoutAmount:   c.GetString("store_money"),
 		CheckoutCurrency: c.GetString("store_currency"),
 		UserId:           id,

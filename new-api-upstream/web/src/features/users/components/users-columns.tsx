@@ -44,7 +44,7 @@ import {
 } from '../constants'
 import type { User } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
-import { UserQuotaCell } from './user-quota-cell'
+import { UserGiftQuotaCell, UserQuotaCell } from './user-quota-cell'
 
 export function useUsersColumns(): ColumnDef<User>[] {
   const { t } = useTranslation()
@@ -193,6 +193,20 @@ export function useUsersColumns(): ColumnDef<User>[] {
         size: 180,
         minSize: 160,
         meta: { mobileOrder: 40 },
+      },
+      {
+        id: 'gift_quota_available',
+        accessorKey: 'gift_quota_available',
+        header: `${t('Gift Balance')} (${quotaUnit})`,
+        cell: ({ row }) => (
+          <UserGiftQuotaCell
+            remaining={row.original.gift_quota_available ?? 0}
+          />
+        ),
+        enableSorting: false,
+        size: 150,
+        minSize: 130,
+        meta: { mobileOrder: 50 },
       },
       {
         accessorKey: 'group',

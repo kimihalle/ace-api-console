@@ -127,6 +127,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		newAPIError = types.NewError(err, types.ErrorCodeGenRelayInfoFailed)
 		return
 	}
+	transcriptCapture := relay.BeginRequestTranscriptCapture(c, relayInfo, relayFormat)
 
 	defer func() {
 		recovered := recover()
@@ -134,6 +135,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if recovered != nil {
 			resultErr = types.NewError(fmt.Errorf("relay panic: %v", recovered), types.ErrorCodeBadResponse)
 		}
+		transcriptCapture.Finish(c, relayInfo, resultErr)
 		if relayFormat != types.RelayFormatOpenAIRealtime {
 			perfmetrics.RecordRelayResult(c.Request.Context(), relayInfo, resultErr)
 		}
@@ -624,6 +626,8 @@ func executeTaskSubmissionWith(
 	task.PrivateData.BillingSource = relayInfo.BillingSource
 	task.PrivateData.SubscriptionId = relayInfo.SubscriptionId
 	task.PrivateData.TokenId = relayInfo.TokenId
+	task.PrivateData.GiftQuotaAllocations = append([]common.GiftQuotaAllocation(nil), relayInfo.GiftQuotaAllocations...)
+	task.PrivateData.PaidWalletConsumed = relayInfo.PaidWalletConsumed
 	task.PrivateData.NodeName = common.NodeName
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
 		ModelPrice:      relayInfo.PriceData.ModelPrice,

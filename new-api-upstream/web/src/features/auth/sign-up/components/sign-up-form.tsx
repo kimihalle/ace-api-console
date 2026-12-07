@@ -45,6 +45,7 @@ import { registerFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification'
 import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
+import { normalizeEmailVerificationCode } from '@/features/auth/lib/email-verification'
 import {
   getAffiliateCode,
   saveAffiliateCode,
@@ -92,6 +93,7 @@ export function SignUpForm({
     resolver: zodResolver(registerFormSchema),
     defaultValues: {
       username: '',
+      aff_code: getAffiliateCode(),
       email: '',
       password: '',
       confirmPassword: '',
@@ -136,8 +138,9 @@ export function SignUpForm({
     const aff = new URLSearchParams(window.location.search).get('aff')?.trim()
     if (aff) {
       saveAffiliateCode(aff)
+      form.setValue('aff_code', aff)
     }
-  }, [])
+  }, [form])
 
   async function onSubmit(data: z.infer<typeof registerFormSchema>) {
     if (requiresLegalConsent && !agreedToLegal) {
@@ -166,7 +169,7 @@ export function SignUpForm({
         password: data.password,
         email: data.email || undefined,
         verification_code: verificationCode || undefined,
-        aff_code: getAffiliateCode(),
+        aff_code: data.aff_code?.trim() ?? '',
         turnstile: turnstileToken,
       })
 
@@ -266,6 +269,29 @@ export function SignUpForm({
           )}
         />
 
+        <FormField
+          control={form.control}
+          name='aff_code'
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('Invitation code (optional)')}</FormLabel>
+              <FormControl>
+                <Input
+                  autoComplete='off'
+                  maxLength={32}
+                  placeholder={t('Enter an invitation code')}
+                  {...field}
+                  onChange={(event) => {
+                    field.onChange(event)
+                    saveAffiliateCode(event.currentTarget.value.trim())
+                  }}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         {/* Password Field */}
         <FormField
           control={form.control}
@@ -324,28 +350,50 @@ export function SignUpForm({
             />
 
             {/* Verification Code Field */}
-            <div className='flex items-end gap-2'>
-              <div className='flex-1'>
+            <div className='flex flex-col gap-1.5'>
+              <Label htmlFor='signup-verification-code'>
+                {t('Email verification code')}
+              </Label>
+              <div className='flex items-end gap-2'>
                 <Input
+                  id='signup-verification-code'
                   placeholder={t('Verification code')}
+                  autoComplete='one-time-code'
+                  autoCapitalize='off'
+                  spellCheck={false}
+                  inputMode='text'
+                  maxLength={6}
+                  pattern='[0-9a-fA-F]{6}'
+                  required={emailVerificationRequired}
+                  aria-describedby='signup-verification-code-help'
                   value={verificationCode}
-                  onChange={(e) => setVerificationCode(e.target.value)}
+                  onChange={(e) =>
+                    setVerificationCode(
+                      normalizeEmailVerificationCode(e.target.value)
+                    )
+                  }
                 />
+                <Button
+                  variant='outline'
+                  type='button'
+                  disabled={
+                    isLoading ||
+                    isSendingCode ||
+                    isActive ||
+                    !emailValue ||
+                    !turnstileReady
+                  }
+                  onClick={handleSendVerificationCode}
+                >
+                  {verificationCodeAction}
+                </Button>
               </div>
-              <Button
-                variant='outline'
-                type='button'
-                disabled={
-                  isLoading ||
-                  isSendingCode ||
-                  isActive ||
-                  !emailValue ||
-                  !turnstileReady
-                }
-                onClick={handleSendVerificationCode}
+              <p
+                id='signup-verification-code-help'
+                className='text-muted-foreground text-xs'
               >
-                {verificationCodeAction}
-              </Button>
+                {t('Email codes are six characters: digits or A–F.')}
+              </p>
             </div>
           </>
         )}

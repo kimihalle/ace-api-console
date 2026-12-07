@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -120,6 +121,7 @@ func GetTopUpInfo(c *gin.Context) {
 		"waffo_pancake_min_topup": setting.WaffoPancakeMinTopUp,
 		"amount_options":          operation_setting.GetPaymentSetting().AmountOptions,
 		"discount":                operation_setting.GetPaymentSetting().AmountDiscount,
+		"amount_bonus":            operation_setting.GetPaymentSetting().AmountBonus,
 		"topup_link":              common.TopUpLink,
 	}
 	common.ApiSuccess(c, data)
@@ -244,6 +246,77 @@ func validateTopUpQuota(amount int64) (int, error) {
 	return 0, common.NewMessage("Invalid top-up amount")
 }
 
+// getTopUpBonusQuota converts an exact-match admin bonus USD amount into
+// stored quota units. Bonus map keys use the same units as configured recharge
+// options; values are always USD regardless of the quota display mode.
+func getTopUpBonusQuota(amount int64) (int, error) {
+	if amount <= 0 || amount > int64(^uint(0)>>1) {
+		return 0, nil
+	}
+	bonusAmount, ok := operation_setting.GetPaymentSetting().AmountBonus[int(amount)]
+	if !ok || bonusAmount == 0 {
+		return 0, nil
+	}
+	if bonusAmount < 0 || math.IsNaN(bonusAmount) || math.IsInf(bonusAmount, 0) {
+		return 0, common.NewMessage("Invalid top-up bonus configuration")
+	}
+	bonus := decimal.NewFromFloat(bonusAmount)
+	if common.QuotaPerUnit <= 0 {
+		return 0, common.NewMessage("Invalid top-up bonus configuration")
+	}
+	bonus = bonus.Mul(decimal.NewFromFloat(common.QuotaPerUnit))
+	if bonus.IsZero() {
+		return 0, nil
+	}
+	return validateCreditedQuota(bonus)
+}
+
+func addTopUpBonusQuota(baseQuota, bonusQuota int) (int, error) {
+	if baseQuota <= 0 || baseQuota > common.MaxWalletQuota || bonusQuota < 0 || bonusQuota > common.MaxWalletQuota-baseQuota {
+		return 0, model.ErrInvalidTopUpQuota
+	}
+	return baseQuota + bonusQuota, nil
+}
+
+func getTopUpQuotaWithBonus(amount int64) (baseQuota, bonusQuota, totalQuota int, err error) {
+	baseQuota, err = validateTopUpQuota(amount)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	bonusQuota, err = getTopUpBonusQuota(amount)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	totalQuota, err = addTopUpBonusQuota(baseQuota, bonusQuota)
+	return
+}
+
+func getStripeBonusQuota(amount int64) (int, error) {
+	// Group multipliers remain part of Stripe's existing base-credit behavior;
+	// the advertised bonus is a fixed amount and is not multiplied again.
+	return getTopUpBonusQuota(amount)
+}
+
+func getStripeQuotaWithBonus(amount int64, group string) (baseQuota, bonusQuota, totalQuota int, err error) {
+	baseQuota, err = validateCreditedQuota(getStripeCreditedQuota(amount, group))
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	bonusQuota, err = getStripeBonusQuota(amount)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	totalQuota, err = addTopUpBonusQuota(baseQuota, bonusQuota)
+	return
+}
+
+func topUpBonusQuotaForOrder(c *gin.Context, amount int64) (int, error) {
+	if c.GetString("store_delivery_mode") != "" {
+		return c.GetInt("store_bonus_quota"), nil
+	}
+	return getTopUpBonusQuota(amount)
+}
+
 // paymentError answers payment endpoints in their {"message": "error",
 // "data": text} shape. When err is or wraps a *common.Message, the response
 // also carries message_key and message_params for the web console.
@@ -269,7 +342,16 @@ func rejectInvalidCreditedQuota(c *gin.Context, userId int, quota decimal.Decima
 }
 
 func rejectInvalidTopUpQuota(c *gin.Context, userId int, amount int64) bool {
-	creditedQuota, err := validateTopUpQuota(amount)
+	var creditedQuota int
+	var err error
+	if c.GetString("store_delivery_mode") != "" && c.GetInt("store_quota") > 0 {
+		_, err = validateTopUpQuota(amount)
+		if err == nil {
+			creditedQuota, err = validateCreditedQuota(decimal.NewFromInt(int64(c.GetInt("store_quota"))))
+		}
+	} else {
+		_, _, creditedQuota, err = getTopUpQuotaWithBonus(amount)
+	}
 	if err == nil && c.GetString("store_delivery_mode") != model.TopUpDeliveryRedemption {
 		err = model.ValidateTopUpQuotaCapacity(userId, creditedQuota)
 	}
@@ -304,6 +386,11 @@ func RequestEpay(c *gin.Context) {
 	payMoney := getPayMoney(req.Amount, group)
 	if payMoney < 0.01 {
 		paymentError(c, common.NewMessage("Payment amount is too low"))
+		return
+	}
+	bonusQuota, err := topUpBonusQuotaForOrder(c, req.Amount)
+	if err != nil {
+		paymentError(c, err)
 		return
 	}
 
@@ -348,6 +435,7 @@ func RequestEpay(c *gin.Context) {
 	topUp := &model.TopUp{
 		DeliveryMode:     c.GetString("store_delivery_mode"),
 		CreditedQuota:    c.GetInt("store_quota"),
+		BonusQuota:       bonusQuota,
 		CheckoutAmount:   c.GetString("store_money"),
 		CheckoutCurrency: c.GetString("store_currency"),
 		UserId:           id,

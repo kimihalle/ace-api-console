@@ -1,0 +1,22 @@
+/* One quiet palette for non-interactive console labels. Text always carries the meaning. */
+:root {
+  --tag-mint-ink: #267653; --tag-mint-bg: #eff8f2; --tag-mint-edge: #cae9d8;
+  --tag-blue-ink: #316b8e; --tag-blue-bg: #f0f7fb; --tag-blue-edge: #c9e0ef;
+  --tag-sand-ink: #89563f; --tag-sand-bg: #fbefe7; --tag-sand-edge: #ebd4c4;
+  --tag-amber-ink: #895e16; --tag-amber-bg: #fff8e8; --tag-amber-edge: #f0d79f;
+  --tag-violet-ink: #7456a1; --tag-violet-bg: #f6f2fb; --tag-violet-edge: #d9ccee;
+  --tag-gray-ink: #69645d; --tag-gray-bg: #f4f3f1; --tag-gray-edge: #e3e0dc;
+  --tag-rose-ink: #ab443d; --tag-rose-bg: #fff1ef; --tag-rose-edge: #f1c3bd;
+}
+.console-badge {
+  display: inline-flex; align-items: center; justify-content: center; width: fit-content; max-width: 100%;
+  padding: 3px 6px; border: 1px solid var(--tag-edge, var(--tag-gray-edge)); border-radius: 5px;
+  color: var(--tag-ink, var(--tag-gray-ink)); background: var(--tag-bg, var(--tag-gray-bg));
+  font-size: 10px; font-weight: 600; line-height: 1.25;
+}
+.console-badge[data-tone="mint"] { --tag-ink: var(--tag-mint-ink); --tag-bg: var(--tag-mint-bg); --tag-edge: var(--tag-mint-edge); }
+.console-badge[data-tone="blue"] { --tag-ink: var(--tag-blue-ink); --tag-bg: var(--tag-blue-bg); --tag-edge: var(--tag-blue-edge); }
+.console-badge[data-tone="sand"] { --tag-ink: var(--tag-sand-ink); --tag-bg: var(--tag-sand-bg); --tag-edge: var(--tag-sand-edge); }
+.console-badge[data-tone="amber"] { --tag-ink: var(--tag-amber-ink); --tag-bg: var(--tag-amber-bg); --tag-edge: var(--tag-amber-edge); }
+.console-badge[data-tone="violet"] { --tag-ink: var(--tag-violet-ink); --tag-bg: var(--tag-violet-bg); --tag-edge: var(--tag-violet-edge); }
+.group-ratio-badge { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }

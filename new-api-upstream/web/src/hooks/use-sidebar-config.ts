@@ -203,6 +203,10 @@ function isNavItemVisible(
   adminConfig: SidebarModulesAdminConfig,
   userConfig: SidebarModulesUserConfig
 ): boolean {
+  // Admin navigation is the only place operators can get back to request logs.
+  // Don't let a legacy console-module toggle remove that recovery link.
+  if (item.ignoreSidebarModuleConfig) return true
+
   // Handle dynamic chat presets type — also runs the admin × user AND gate
   if ('type' in item && item.type === 'chat-presets') {
     const adminChat = adminConfig.chat

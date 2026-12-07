@@ -5,6 +5,7 @@ import "github.com/QuantumNous/new-api/setting/config"
 type PaymentSetting struct {
 	AmountOptions     []int           `json:"amount_options"`
 	AmountDiscount    map[int]float64 `json:"amount_discount"` // 充值金额对应的折扣，例如 100 元 0.9 表示 100 元充值享受 9 折优惠
+	AmountBonus       map[int]float64 `json:"amount_bonus"`    // 充值金额精确匹配赠送的额度，不影响实付金额
 	StoreDeliveryMode string          `json:"store_delivery_mode"`
 
 	ComplianceConfirmed    bool   `json:"compliance_confirmed"`
@@ -20,6 +21,7 @@ const CurrentComplianceTermsVersion = "v1"
 var paymentSetting = PaymentSetting{
 	AmountOptions:     []int{10, 20, 50, 100, 200, 500},
 	AmountDiscount:    map[int]float64{},
+	AmountBonus:       map[int]float64{},
 	StoreDeliveryMode: "both",
 }
 

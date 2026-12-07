@@ -25,6 +25,7 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/setup",
 	"POST /api/setup",
 	"GET /api/status",
+	"GET /api/site-logo/:name",
 	"GET /api/uptime/status",
 	"GET /api/notice",
 	"GET /api/user-agreement",
@@ -141,6 +142,28 @@ func TestAccessTokenRouteRulesCoverEveryDashboardRoute(t *testing.T) {
 		assert.Equal(t, "scope", rule.Kind(), key)
 		assert.Equal(t, service.AccessTokenScopeOf(permission), rule.Scope(), key)
 	}
+}
+
+func TestReferralRegistrationDetailsRequireBrowserSession(t *testing.T) {
+	rule, ok := middleware.AccessTokenRouteRule("GET /api/user/promotion/referrals")
+	require.True(t, ok)
+	assert.Equal(t, "session", rule.Kind(), "invitee details must not be available to scoped personal access tokens")
+}
+
+func TestUserTokenSummaryRouteRequiresUsageReadScope(t *testing.T) {
+	engine := newAccessTokenScopeTestEngine(t)
+	registered := false
+	for _, route := range engine.Routes() {
+		if route.Method == "GET" && route.Path == "/api/log/self/token-summary" {
+			registered = true
+			break
+		}
+	}
+	require.True(t, registered)
+	rule, ok := middleware.AccessTokenRouteRule("GET /api/log/self/token-summary")
+	require.True(t, ok)
+	assert.Equal(t, "scope", rule.Kind())
+	assert.Equal(t, "usage:read", rule.Scope())
 }
 
 func TestAccessTokenCatalogCoversEveryPermission(t *testing.T) {

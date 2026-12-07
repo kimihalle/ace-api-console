@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatQuotaDisplay, formatUsdQuota, formatLoggedAmount, formatLogDuration, readLogOther, logUsage, logTiming, usageLogQuery, usageColumns, usageTableColumns, usageGroupLabel, usageCsvRow, csvLine, healthHours, healthDisplayBuckets, healthProbeSamples } from './usage-format.js';
+import { formatCompactTokenCount, formatQuotaDisplay, formatUsdQuota, formatLoggedAmount, formatLogDuration, readLogOther, logUsage, logPricing, logTiming, logTokensPerSecond, usageTimingTone, usageLogQuery, usageColumns, usageTableColumns, usageGroupLabel, usageCsvRow, csvLine, healthHours, healthDisplayBuckets, healthProbeSamples } from './usage-format.js';
+
+test('dashboard token totals use compact English K/M/B suffixes in the current locale', () => {
+  assert.equal(formatCompactTokenCount(3_200_000), '3.2M');
+  assert.equal(formatCompactTokenCount(291_000), '291.0K');
+  assert.equal(formatCompactTokenCount(81_800_000), '81.8M');
+  assert.equal(formatCompactTokenCount(2_000_000_000), '2.0B');
+  assert.equal(formatCompactTokenCount(999), '999');
+  assert.equal(formatCompactTokenCount(null), '—');
+  assert.equal(formatCompactTokenCount(-1), '—');
+});
 
 test('quota units and currency precision stay consistent, including small call costs', () => {
   assert.equal(formatQuotaDisplay(50000000, { quota_per_unit: 500000 }), '$100.00');
@@ -59,6 +69,36 @@ test('subscription use and zero consumption are not replaced by the wallet quota
   const row = { type: 2, quota: 500000, other: { billing_source: 'subscription', subscription_consumed: 0 } };
   assert.equal(logUsage(row).quota, 0);
   assert.equal(usageCsvRow(row, {})[usageColumns.indexOf('消耗额度（USD）')], '$0.00');
+});
+
+test('billing breakdown uses the historical per-call price and effective group ratio', () => {
+  assert.deepEqual(logPricing({ other: JSON.stringify({ model_price: 0.004, group_ratio: 2, user_group_ratio: 3 }) }), {
+    billingUnit: null, fixedPrice: null,
+    mode: 'per_call', matchedTier: null, modelPrice: 0.004, inputPrice: null, outputPrice: null,
+    groupRatio: 3, perCall: true, actualCallPrice: 0.012, actualInputPrice: null, actualOutputPrice: null,
+    groupRatioSource: 'user',
+  });
+});
+
+test('billing breakdown computes token prices per million and tolerates missing or dynamic metadata', () => {
+  assert.deepEqual(logPricing({ other: { model_ratio: 1.5, completion_ratio: 4, group_ratio: 2 } }), {
+    billingUnit: null, fixedPrice: null,
+    mode: 'ratio', matchedTier: null, modelPrice: null, inputPrice: 3, outputPrice: 12,
+    groupRatio: 2, perCall: false, actualCallPrice: null, actualInputPrice: 6, actualOutputPrice: 24,
+    groupRatioSource: 'group',
+  });
+  assert.deepEqual(logPricing({ other: { billing_mode: 'tiered_expr', matched_tier: 'base' } }), {
+    billingUnit: null, fixedPrice: null,
+    mode: 'tiered_expr', matchedTier: 'base', modelPrice: null, inputPrice: null, outputPrice: null,
+    groupRatio: null, perCall: false, actualCallPrice: null, actualInputPrice: null, actualOutputPrice: null,
+    groupRatioSource: 'group',
+  });
+  assert.deepEqual(logPricing({ other: { billing_mode: 'tiered_expr', billing_unit: 'request', fixed_price: 0.004, model_price: 99, group_ratio: 0.05, matched_tier: 'base' } }), {
+    billingUnit: 'request', fixedPrice: 0.004,
+    mode: 'tiered_expr', matchedTier: 'base', modelPrice: null, inputPrice: null, outputPrice: null,
+    groupRatio: 0.05, perCall: true, actualCallPrice: 0.0002, actualInputPrice: null, actualOutputPrice: null,
+    groupRatioSource: 'group',
+  });
 });
 
 test('exports share server filtering, column order and protect spreadsheet formulas', () => {
@@ -122,6 +162,14 @@ test('streaming first-token milliseconds and total seconds are formatted indepen
   assert.equal(logTiming({ is_stream: true, other: { frt: 1 } }).firstToken, '0.001s');
 });
 
+test('usage table throughput uses generated tokens divided by total recorded seconds', () => {
+  assert.equal(logTokensPerSecond({ use_time: 10, completion_tokens: 250 }), 25);
+  assert.equal(logTokensPerSecond({ use_time: 10, completion_tokens: 250, other: { completion_tokens: 125 } }), 12.5);
+  for (const row of [{ use_time: 0, completion_tokens: 5 }, { use_time: 2, completion_tokens: 0 }, { use_time: -1, completion_tokens: 5 }]) {
+    assert.equal(logTokensPerSecond(row), null);
+  }
+});
+
 test('non-streaming and missing or invalid first-token measurements remain unknown', () => {
   for (const frt of [undefined, null, '', '  ', 0, -1000, NaN, Infinity, 'invalid', true, []]) {
     assert.deepEqual(logTiming({ is_stream: true, other: { frt }, use_time: 15 }), { firstToken: '—', total: '15s' });
@@ -130,6 +178,16 @@ test('non-streaming and missing or invalid first-token measurements remain unkno
     assert.deepEqual(logTiming({ is_stream, other: { frt: 2000 }, use_time: 15 }), { firstToken: '—', total: '15s' });
   }
   assert.deepEqual(logTiming({ is_stream: true, other: 'bad json' }), { firstToken: '—', total: '—' });
+});
+
+test('usage timing tone distinguishes fast, moderate, slow and unavailable timings', () => {
+  assert.equal(usageTimingTone('3.157s', 'first'), 'fast');
+  assert.equal(usageTimingTone('5.8s', 'first'), 'moderate');
+  assert.equal(usageTimingTone('14s', 'first'), 'slow');
+  assert.equal(usageTimingTone('29s'), 'fast');
+  assert.equal(usageTimingTone('46.11s'), 'moderate');
+  assert.equal(usageTimingTone('106.12s'), 'slow');
+  assert.equal(usageTimingTone('—'), 'missing');
 });
 
 test('missing or invalid request duration stays unknown rather than becoming zero or first-token time', () => {

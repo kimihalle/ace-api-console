@@ -43,7 +43,7 @@ type testResult struct {
 	responseBody []byte
 }
 
-type channelTestSampleOptions struct{ Group string }
+type channelTestSampleOptions struct{ Group, Prompt string }
 
 // Bound diagnostic capture before adapters write to the recorder, including SSE.
 type boundedSampleWriter struct {
@@ -282,7 +282,7 @@ func testChannelWithSample(ctx context.Context, channel *model.Channel, testUser
 	if sample != nil {
 		switch req := request.(type) {
 		case *dto.GeneralOpenAIRequest:
-			req.Messages = []dto.Message{{Role: "user", Content: model.PelicanPrompt}}
+			req.Messages = []dto.Message{{Role: "user", Content: sample.Prompt}}
 			req.MaxTokens = nil
 			req.MaxCompletionTokens = lo.ToPtr(uint(8192))
 			if !dto.IsOpenAIReasoningOModel(testModel) {
@@ -290,7 +290,7 @@ func testChannelWithSample(ctx context.Context, channel *model.Channel, testUser
 				req.MaxTokens = lo.ToPtr(uint(8192))
 			}
 		case *dto.OpenAIResponsesRequest:
-			input, err := common.Marshal([]dto.Message{{Role: "user", Content: model.PelicanPrompt}})
+			input, err := common.Marshal([]dto.Message{{Role: "user", Content: sample.Prompt}})
 			if err != nil {
 				return testResult{localErr: err}
 			}
@@ -509,7 +509,7 @@ func testChannelWithSample(ctx context.Context, channel *model.Channel, testUser
 	}
 
 	if sample != nil {
-		jsonData, err = limitPelicanRequestTokens(jsonData)
+		jsonData, err = limitPelicanRequestTokens(jsonData, sample.Prompt)
 		if err != nil {
 			return testResult{context: c, localErr: err, newAPIError: types.NewError(err, types.ErrorCodeInvalidRequest)}
 		}

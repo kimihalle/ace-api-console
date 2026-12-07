@@ -6,6 +6,23 @@ export function formatNumber(value) {
   return Number.isFinite(number) ? new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 6 }).format(number) : '—';
 }
 
+// Dashboard token totals use short English suffixes in every interface
+// language so large counts remain legible in the compact metric cards.
+export function formatCompactTokenCount(value) {
+  if (value == null || value === '') return '—';
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) return '—';
+  const units = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+  const unit = units.find(([threshold]) => number >= threshold);
+  if (!unit) return formatNumber(number);
+  const formatted = new Intl.NumberFormat(getLocale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  }).format(number / unit[0]);
+  return `${formatted}${unit[1]}`;
+}
+
 // Logs expose use_time in seconds; other.frt is a separate millisecond metric.
 export function formatLogDuration(value) {
   if (typeof value !== 'number' && typeof value !== 'string') return '—';
@@ -16,13 +33,48 @@ export function formatLogDuration(value) {
 
 export function logTiming(row) {
   const milliseconds = readLogOther(row).frt;
-  const hasFirstToken = row?.is_stream === true
+  const isStream = row?.is_stream === true || row?.is_stream === 1 || row?.is_stream === 'true';
+  const hasFirstToken = isStream
     && (typeof milliseconds === 'number' || typeof milliseconds === 'string')
     && Number.isFinite(Number(milliseconds)) && Number(milliseconds) > 0;
   return {
     firstToken: hasFirstToken ? formatLogDuration(Number(milliseconds) / 1000) : '—',
     total: formatLogDuration(row?.use_time),
   };
+}
+
+export function logTokensPerSecond(row) {
+  const useTime = Number(row?.use_time);
+  const outputTokens = tokenCount(readLogOther(row).completion_tokens) ?? tokenCount(row?.completion_tokens);
+  return Number.isFinite(useTime) && useTime > 0 && outputTokens > 0 ? outputTokens / useTime : null;
+}
+
+export function decodeBillingExprB64(value) {
+  if (typeof value !== 'string' || !value) return '';
+  try {
+    const binary = globalThis.atob(value);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch { return ''; }
+}
+
+export function usageTimingTone(value, kind = 'total') {
+  const seconds = typeof value === 'number'
+    ? value
+    : typeof value === 'string'
+      ? Number(value.trim().replace(/s$/i, ''))
+      : NaN;
+  if (!Number.isFinite(seconds) || seconds < 0) return 'missing';
+
+  // First-token latency has tighter limits than total completion time.
+  if (kind === 'first') {
+    if (seconds <= 5) return 'fast';
+    if (seconds <= 10) return 'moderate';
+    return 'slow';
+  }
+  if (seconds <= 30) return 'fast';
+  if (seconds <= 60) return 'moderate';
+  return 'slow';
 }
 
 export function formatMoney(value, symbol = '$') {
@@ -94,6 +146,43 @@ export function logUsage(row) {
     cacheRead: tokenCount(other.cache_tokens) ?? defaultValue,
     quota: other.billing_source === 'subscription' ? other.subscription_consumed ?? row?.quota : row?.quota,
     source: other.billing_source === 'subscription' ? '订阅' : '余额',
+  };
+}
+
+// Prices and ratios are captured on each request log. Keep this view separate
+// from current model configuration so historical records remain explainable.
+export function logPricing(row) {
+  const other = readLogOther(row);
+  const finite = (value) => value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+  const modelPrice = finite(other.model_price);
+  const fixedPrice = finite(other.fixed_price);
+  const billingUnit = other.billing_unit || null;
+  const modelRatio = finite(other.model_ratio);
+  const completionRatio = finite(other.completion_ratio);
+  const userGroupRatio = finite(other.user_group_ratio);
+  const storedGroupRatio = finite(other.group_ratio);
+  const groupRatio = userGroupRatio != null && userGroupRatio !== -1 ? userGroupRatio : storedGroupRatio;
+  const hasFixedCallPrice = billingUnit === 'request' && fixedPrice != null;
+  const perCall = hasFixedCallPrice || (modelPrice != null && modelPrice > 0);
+  const callPrice = hasFixedCallPrice ? fixedPrice : modelPrice;
+  const inputPrice = modelRatio == null ? null : modelRatio * 2;
+  const outputPrice = inputPrice == null || completionRatio == null ? null : inputPrice * completionRatio;
+  const multiplier = groupRatio == null ? null : groupRatio;
+
+  return {
+    mode: other.billing_mode || (perCall ? 'per_call' : 'ratio'),
+    matchedTier: other.matched_tier || null,
+    billingUnit,
+    fixedPrice,
+    modelPrice: perCall && !hasFixedCallPrice ? modelPrice : null,
+    inputPrice,
+    outputPrice,
+    groupRatio: multiplier,
+    perCall,
+    actualCallPrice: perCall && callPrice != null && multiplier != null ? callPrice * multiplier : null,
+    actualInputPrice: inputPrice != null && multiplier != null ? inputPrice * multiplier : null,
+    actualOutputPrice: outputPrice != null && multiplier != null ? outputPrice * multiplier : null,
+    groupRatioSource: userGroupRatio != null && userGroupRatio !== -1 ? 'user' : 'group',
   };
 }
 

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { api } from '@/lib/api'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 import type {
   ConfirmPaymentComplianceResponse,
@@ -42,6 +43,15 @@ export async function getSystemOptions() {
 export async function updateSystemOption(request: UpdateOptionRequest) {
   const res = await api.put<UpdateOptionResponse>('/api/option/', request)
   return res.data
+}
+
+export async function uploadSiteLogo(file: File): Promise<string> {
+  const res = await api.post<UpdateOptionResponse & { data: string }>(
+    '/api/option/logo',
+    file,
+    { headers: { 'Content-Type': file.type || 'application/octet-stream' } }
+  )
+  return requireServerSuccess(res.data).data
 }
 
 export async function updatePasskeyDomains(

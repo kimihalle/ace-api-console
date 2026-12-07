@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableMarketGroups, filterMarketModels, configuredGroupRatio, marketGroupVendors, marketPriceDisplay, estimatedGroupCredit } from './model-marketplace.js';
+import { availableMarketGroups, filterMarketModels, marketModelKind, configuredGroupRatio, groupForMarketVendor, groupsForBalanceMode, marketGroupVendors, marketVendorDirectory, marketPriceDisplay, estimatedGroupCredit } from './model-marketplace.js';
 
 const model = { name: 'test-model', vendor: '后台厂商', groups: ['all'], groupRatios: { basic: 1, discounted: 0.5, free: 0 }, pricing: { model_ratio: 2.5, completion_ratio: 5, cache_ratio: 0.1, create_cache_ratio: 1.25, supported_endpoint_types: ['anthropic'] } };
 
@@ -19,6 +19,20 @@ test('only authorized groups with configured ratios are selectable; empty config
   ]);
   assert.deepEqual(availableMarketGroups({ default: 'Default group' }, { default: 1 }), [{ value: 'default', label: '默认分组', description: 'Default group' }]);
   assert.deepEqual(availableMarketGroups({ default: '自定义说明' }, { default: 1 }), [{ value: 'default', label: '默认分组', description: '自定义说明' }]);
+});
+
+test('gift-only groups are hidden from paid balance while gift groups stay user-eligible', () => {
+  const groups = ['trial', 'shared', 'paid'].map((value) => ({ value, label: value }));
+  assert.deepEqual(groupsForBalanceMode(groups, 'paid', ['trial', 'shared'], ['trial']), [
+    { value: 'shared', label: 'shared' },
+    { value: 'paid', label: 'paid' },
+  ]);
+  assert.deepEqual(groupsForBalanceMode(groups, 'gift', ['trial', 'shared'], ['trial']), [
+    { value: 'trial', label: 'trial' },
+    { value: 'shared', label: 'shared' },
+  ]);
+  // Older servers do not send the optional gift-only field.
+  assert.deepEqual(groupsForBalanceMode(groups, 'paid', ['trial']), groups);
 });
 
 test('group descriptions remain separate from names and follow the selected group', () => {
@@ -59,6 +73,46 @@ test('market filters combine configured endpoints, vendors, group availability a
   assert.deepEqual(filterMarketModels(models, { group: 'discounted', vendor: '后台厂商', endpoint: 'anthropic', search: ' TEST ' }), [model]);
   assert.equal(filterMarketModels(models, { endpoint: 'openai' }).length, 0);
   assert.equal(filterMarketModels(models, { group: 'discounted' }).length, 1);
+});
+
+test('balance provider directory counts unique visible model names across all eligible routes', () => {
+  const options = ['cheap', 'standard', 'claude'].map((value) => ({ value }));
+  const models = [
+    { name: 'gpt', vendor: 'OpenAI', vendorIcon: '', groups: ['standard', 'cheap'] },
+    { name: 'gpt', vendor: 'OpenAI', vendorIcon: 'OpenAI', groups: ['standard'] },
+    { name: 'claude', vendor: 'Anthropic', groups: ['claude', 'private'] },
+    { name: 'claude-mini', vendor: 'Anthropic', groups: ['claude'] },
+    { name: 'universal', vendor: 'Public', groups: ['all'] },
+    { name: 'internal', vendor: 'Internal Only', groups: ['private'] },
+    { name: 'no-group', vendor: 'N/A', groups: [] },
+  ];
+  const directory = marketVendorDirectory(models, options);
+  assert.deepEqual(directory, { modelCount: 4, vendors: [
+    { name: 'OpenAI', icon: 'OpenAI', count: 1, groups: ['cheap', 'standard'] },
+    { name: 'Anthropic', icon: '', count: 2, groups: ['claude'] },
+    { name: 'Public', icon: '', count: 1, groups: ['cheap', 'standard', 'claude'] },
+  ] });
+  assert.equal(groupForMarketVendor(directory.vendors[0], 'standard'), 'standard');
+  assert.equal(groupForMarketVendor(directory.vendors[0], 'claude'), 'cheap');
+  assert.equal(groupForMarketVendor(directory.vendors[1], 'cheap'), 'claude');
+  // A gift balance allowing only one route never leaks a paid-only or private provider.
+  const gift = marketVendorDirectory(models, [options[0]]);
+  assert.equal(gift.modelCount, 2);
+  assert.deepEqual(gift.vendors.map(({ name }) => name), ['OpenAI', 'Public']);
+  assert.deepEqual(marketVendorDirectory(models, []), { modelCount: 0, vendors: [] });
+});
+
+test('market category tabs classify actual supported endpoint types', () => {
+  const rows = [
+    { ...model, pricing: { supported_endpoint_types: ['anthropic'] } },
+    { ...model, pricing: { supported_endpoint_types: ['image-generation'] } },
+    { ...model, pricing: { supported_endpoint_types: ['embeddings'] } },
+    { ...model, pricing: { supported_endpoint_types: ['jina-rerank'] } },
+    { ...model, pricing: { supported_endpoint_types: [] } },
+  ];
+  assert.deepEqual(rows.map(marketModelKind), ['llm', 'image', 'embedding', 'other', 'llm']);
+  assert.equal(filterMarketModels(rows, { kind: 'llm' }).length, 2);
+  assert.equal(filterMarketModels(rows, { kind: 'image' }).length, 1);
 });
 
 test('upstream baseline and group price follow synced ratios, including zero', () => {

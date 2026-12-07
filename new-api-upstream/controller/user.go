@@ -272,13 +272,32 @@ func Register(c *gin.Context) {
 		return
 	}
 	affCode := user.AffCode // this code is the inviter's code, not the user's own code
-	inviterId, _ := model.GetUserIdByAffCode(affCode)
+	inviterId := 0
+	inviterTierID := 0
+	if affCode != "" {
+		inviter, tier, inviteErr := model.GetInviterByAffCode(affCode)
+		if inviteErr != nil {
+			switch {
+			case errors.Is(inviteErr, model.ErrInviteCodeInvalid), errors.Is(inviteErr, model.ErrInviteCodeDisabled):
+				common.ApiErrorT(c, "Invitation code is invalid or disabled")
+			default:
+				common.ApiErrorT(c, "Database error, please contact the administrator")
+				common.SysLog(common.LogText("failed to resolve invitation code: %v", inviteErr))
+			}
+			return
+		}
+		inviterId = inviter.Id
+		if tier != nil {
+			inviterTierID = tier.Id
+		}
+	}
 	cleanUser := model.User{
-		Username:    user.Username,
-		Password:    user.Password,
-		DisplayName: user.Username,
-		InviterId:   inviterId,
-		Role:        common.RoleCommonUser, // 明确设置角色为普通用户
+		Username:      user.Username,
+		Password:      user.Password,
+		DisplayName:   user.Username,
+		InviterId:     inviterId,
+		InviterTierID: inviterTierID,
+		Role:          common.RoleCommonUser, // 明确设置角色为普通用户
 	}
 	if common.EmailVerificationEnabled {
 		cleanUser.Email = user.Email
@@ -343,6 +362,10 @@ func GetAllUsers(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if err := model.AttachGiftQuotaAvailable(users); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(users)
@@ -373,6 +396,10 @@ func SearchUsers(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if err := model.AttachGiftQuotaAvailable(users); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(users)
@@ -398,6 +425,10 @@ func GetUser(c *gin.Context) {
 	myRole := c.GetInt("role")
 	if !canManageTargetRole(myRole, user.Role) {
 		common.ApiErrorT(c, "No permission to access users of same or higher level")
+		return
+	}
+	if err := model.AttachGiftQuotaAvailable([]*model.User{user}); err != nil {
+		common.ApiError(c, err)
 		return
 	}
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
@@ -444,22 +475,15 @@ func TransferAffQuota(c *gin.Context) {
 
 func GetAffCode(c *gin.Context) {
 	id := c.GetInt("id")
-	user, err := model.GetUserById(id, true)
+	code, err := model.EnsureUserAffCode(id)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	if user.AffCode == "" {
-		user.AffCode = common.GetRandomString(4)
-		if err := user.Update(false); err != nil {
-			common.ApiError(c, err)
-			return
-		}
-	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
-		"data":    user.AffCode,
+		"data":    code,
 	})
 	return
 }
@@ -497,6 +521,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
 	return map[string]any{
 		"id":                user.Id,
+		"created_at":        user.CreatedAt,
 		"username":          user.Username,
 		"display_name":      user.DisplayName,
 		"has_password":      user.HasPassword,
@@ -1082,10 +1107,12 @@ func updateAdminPermissionsForUserInTx(c *gin.Context, tx *gorm.DB, userID int, 
 }
 
 type ManageRequest struct {
-	Id     int    `json:"id"`
-	Action string `json:"action"`
-	Value  int    `json:"value"`
-	Mode   string `json:"mode"`
+	Id          int      `json:"id"`
+	Action      string   `json:"action"`
+	Value       int      `json:"value"`
+	Mode        string   `json:"mode"`
+	BalanceType string   `json:"balance_type"`
+	Groups      []string `json:"groups"`
 }
 
 // ManageUser Only admin user can do this

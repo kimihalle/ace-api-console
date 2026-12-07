@@ -12,14 +12,21 @@ export function dailyUsageWindow(days = 7, now = new Date()) {
   return { dates, start: Math.floor(start.getTime() / 1000), end: Math.floor(now.getTime() / 1000) };
 }
 
+export function todayUsageWindow(now = new Date()) {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  return { start: Math.floor(start.getTime() / 1000), end: Math.floor(now.getTime() / 1000) };
+}
+
 function localDateKey(date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-export function aggregateDailyUsage(rows, window) {
+export function aggregateDashboardUsage(rows, window) {
   if (!Array.isArray(rows)) throw new Error('Invalid usage trend response');
   const buckets = window.dates.map((date) => ({ date, quota: 0, count: 0, tokens: 0, recorded: false }));
   const byDate = new Map(buckets.map((bucket) => [localDateKey(bucket.date), bucket]));
+  const byHour = new Map();
   for (const row of rows) {
     const timestamp = Number(row.created_at);
     // The server stores hourly buckets; keep today's in-progress hour.
@@ -28,12 +35,55 @@ export function aggregateDailyUsage(rows, window) {
     if (values.some((value) => value == null || value === '' || !Number.isFinite(Number(value)) || Number(value) < 0)) throw new Error('Invalid usage trend totals');
     const bucket = byDate.get(localDateKey(new Date(timestamp * 1000)));
     if (!bucket) continue;
-    bucket.quota += Number(row.quota);
-    bucket.count += Number(row.count);
-    bucket.tokens += Number(row.token_used);
+    const hour = Math.floor(timestamp / 3600) * 3600;
+    if (!byHour.has(hour)) byHour.set(hour, { ts: hour, quota: 0, count: 0, tokens: 0 });
+    for (const target of [bucket, byHour.get(hour)]) {
+      target.quota += Number(row.quota);
+      target.count += Number(row.count);
+      target.tokens += Number(row.token_used);
+    }
     bucket.recorded = true;
   }
-  return buckets;
+  // Frame the most recent observed activity, not seven mostly empty day slots.
+  // Keep the actual elapsed time (and gaps) between hourly observations.
+  const hourly = [];
+  if (byHour.size) {
+    const hours = [...byHour.keys()];
+    const end = Math.max(...hours);
+    const start = Math.min(...hours.filter((hour) => hour >= end - 23 * 3600));
+    for (let ts = start; ts <= end; ts += 3600) hourly.push(byHour.get(ts) ?? { ts });
+  }
+  return { daily: buckets, hourly };
+}
+
+export function aggregateDailyUsage(rows, window) {
+  return aggregateDashboardUsage(rows, window).daily;
+}
+
+// Both charts use horizontal tangents bounded by adjacent observations.
+function smoothRun(points) {
+  let path = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], mid = (a.x + b.x) / 2;
+    path += ` C ${mid} ${a.y}, ${mid} ${b.y}, ${b.x} ${b.y}`;
+  }
+  return path;
+}
+
+export function sparklineRuns(hourly, field) {
+  const peak = Math.max(0, ...hourly.map((p) => p[field] ?? 0));
+  const runs = [];
+  hourly.forEach((p, i) => {
+    if (p[field] == null) return;
+    if (i === 0 || hourly[i - 1][field] == null) runs.push([]);
+    runs.at(-1).push({ x: hourly.length === 1 ? 80 : 3 + 154 * i / (hourly.length - 1), y: 32 - (peak ? p[field] / peak * 27 : 0) });
+  });
+  return runs.map((run) => {
+    const first = run[0], last = run.at(-1);
+    if (run.length === 1) return { dot: first };
+    const line = smoothRun(run);
+    return { line, area: `${line} L ${last.x} 34 L ${first.x} 34 Z` };
+  });
 }
 
 export function summarizeDailyUsage(points) {
@@ -77,13 +127,7 @@ export function buildUsageTrendChart(points) {
     else segments.at(-1).push(point);
   }
   const curves = segments.filter((segment) => segment.length > 1).map((segment) => {
-    let line = `M ${segment[0].x} ${segment[0].y}`;
-    for (let index = 1; index < segment.length; index++) {
-      const previous = segment[index - 1];
-      const point = segment[index];
-      const middle = (previous.x + point.x) / 2;
-      line += ` C ${middle} ${previous.y}, ${middle} ${point.y}, ${point.x} ${point.y}`;
-    }
+    const line = smoothRun(segment);
     return { line, area: `${line} L ${segment.at(-1).x} ${baseline} L ${segment[0].x} ${baseline} Z` };
   });
   return { width, height, top, baseline, ticks, points: plotted, curves };

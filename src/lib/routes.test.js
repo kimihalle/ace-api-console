@@ -9,6 +9,12 @@ test('every console page has a stable URL, with the existing console URL retaine
   }
   assert.equal(consolePage('/console'), 'dashboard');
   assert.equal(consolePage('/console/keys/'), 'keys');
+  assert.equal(consolePage('/console/profile'), 'profile');
+  assert.equal(consolePage('/console/profile/password'), 'password');
+  assert.equal(consolePage('/console/profile/password/'), 'password');
+  assert.equal(consolePath('profile'), '/console/profile');
+  assert.equal(consolePath('password'), '/console/profile/password');
+  assert.equal(consolePage('/console/announcements'), 'dashboard', 'old announcement inbox links resolve safely after moving to a popover');
   assert.equal(consolePage('/console/unknown'), null);
   assert.equal(isConsolePath('/console-other'), false);
 });

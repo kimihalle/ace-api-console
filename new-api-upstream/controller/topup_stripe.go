@@ -58,7 +58,12 @@ func (*StripeAdaptor) RequestAmount(c *gin.Context, req *StripePayRequest) {
 		paymentError(c, common.NewMessage("Failed to get the user group"))
 		return
 	}
-	if rejectInvalidCreditedQuota(c, id, getStripeCreditedQuota(req.Amount, group)) {
+	_, _, totalQuota, quotaErr := getStripeQuotaWithBonus(req.Amount, group)
+	if quotaErr != nil {
+		paymentError(c, quotaErr)
+		return
+	}
+	if rejectInvalidCreditedQuota(c, id, decimal.NewFromInt(int64(totalQuota))) {
 		return
 	}
 	payMoney := getStripePayMoney(float64(req.Amount), group)
@@ -100,9 +105,29 @@ func (*StripeAdaptor) RequestPay(c *gin.Context, req *StripePayRequest) {
 		return
 	}
 	chargedMoney := GetChargedAmount(float64(req.Amount), *user)
-	if rejectInvalidCreditedQuota(c, id,
-		decimal.NewFromFloat(chargedMoney).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
-	) {
+	baseQuota, quotaErr := validateCreditedQuota(decimal.NewFromFloat(chargedMoney).Mul(decimal.NewFromFloat(common.QuotaPerUnit)))
+	if quotaErr != nil {
+		paymentError(c, quotaErr)
+		return
+	}
+	bonusQuota, quotaErr := topUpBonusQuotaForOrder(c, req.Amount)
+	if quotaErr != nil {
+		paymentError(c, quotaErr)
+		return
+	}
+	totalQuota, quotaErr := addTopUpBonusQuota(baseQuota, bonusQuota)
+	if quotaErr != nil {
+		paymentError(c, quotaErr)
+		return
+	}
+	if c.GetString("store_delivery_mode") != "" && c.GetInt("store_quota") > 0 {
+		totalQuota, quotaErr = validateCreditedQuota(decimal.NewFromInt(int64(c.GetInt("store_quota"))))
+		if quotaErr != nil {
+			paymentError(c, quotaErr)
+			return
+		}
+	}
+	if rejectInvalidCreditedQuota(c, id, decimal.NewFromInt(int64(totalQuota))) {
 		return
 	}
 
@@ -123,6 +148,7 @@ func (*StripeAdaptor) RequestPay(c *gin.Context, req *StripePayRequest) {
 	topUp := &model.TopUp{
 		DeliveryMode:     c.GetString("store_delivery_mode"),
 		CreditedQuota:    c.GetInt("store_quota"),
+		BonusQuota:       bonusQuota,
 		CheckoutAmount:   c.GetString("store_money"),
 		CheckoutCurrency: c.GetString("store_currency"),
 		UserId:           id,

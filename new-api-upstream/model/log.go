@@ -338,7 +338,12 @@ type RecordConsumeLogParams struct {
 }
 
 func recordImageStudioMetadata(c *gin.Context, other *LogOther) {
-	if other == nil || c.GetHeader("X-Ace-Image-Studio") != "1" || c.Request.URL.Path != "/v1/images/generations" {
+	if other == nil || c.GetHeader("X-Ace-Image-Studio") != "1" {
+		return
+	}
+	switch c.Request.URL.Path {
+	case "/v1/images/generations", "/v1/images/edits":
+	default:
 		return
 	}
 	other.SetAdmin("image_studio", true)

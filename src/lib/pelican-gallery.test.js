@@ -1,8 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergePelicanHistory, pelicanGalleryRecords, pelicanTargetKey, pelicanWorkKey, successfulPelicanRecords, togglePelicanWorkComparison } from './pelican-preview.js';
+import { mergePelicanHistory, pelicanGalleryRecords, pelicanGalleryView, pelicanTargetKey, pelicanWorkKey, successfulPelicanRecords } from './pelican-preview.js';
 
 const work = (id, hour = id, model = 'same', group = 'a') => ({ group, model, latest: { id, hour, checked_at: hour + 1, status: 'success' } });
+
+test('pelican group tabs default to all groups and scope shelves to the selected group', () => {
+  const targets = [work(1, 1, 'one', 'gpt'), work(2, 2, 'two', 'claude'), work(3, 3, 'three', 'gpt')];
+  assert.deepEqual(pelicanGalleryView(targets, null), {
+    tabs: [null, 'gpt', 'claude'], active: null, shelves: [['gpt', [targets[0], targets[2]]], ['claude', [targets[1]]]],
+  });
+  assert.deepEqual(pelicanGalleryView(targets, 'claude'), {
+    tabs: [null, 'gpt', 'claude'], active: 'claude', shelves: [['claude', [targets[1]]]],
+  });
+  assert.deepEqual(pelicanGalleryView([targets[0]], null), {
+    tabs: ['gpt'], active: 'gpt', shelves: [['gpt', [targets[0]]]],
+  });
+  assert.equal(pelicanGalleryView(targets, 'removed').active, null);
+});
 
 test('gallery merges actual history by model, orders generations newest first and uses catalog only until history loads', () => {
   const first = work(10, 10), second = work(30, 30, 'other');
@@ -14,21 +28,10 @@ test('gallery merges actual history by model, orders generations newest first an
   assert.deepEqual(pelicanGalleryRecords([first, second], history).map((item) => item.latest.id), [10]);
 });
 
-test('comparison supports two generations of the same model and fixed snapshots across groups, capped at four', () => {
-  const first = work(1), older = work(2, 0), otherGroup = work(3, 3, 'same', 'b');
-  assert.notEqual(pelicanWorkKey(first), pelicanWorkKey(older));
-  let selected = togglePelicanWorkComparison([], first);
-  selected = togglePelicanWorkComparison(selected, older);
-  selected = togglePelicanWorkComparison(selected, otherGroup);
-  selected = togglePelicanWorkComparison(selected, work(4));
-  selected = togglePelicanWorkComparison(selected, work(5));
-  assert.equal(selected.length, 4);
-  first.latest.hour = 999;
-  assert.equal(selected[0].latest.hour, 1);
-  selected = togglePelicanWorkComparison(selected, older);
-  assert.deepEqual(selected.map((item) => item.latest.id), [1, 3, 4]);
-  const failed = { ...work(6), latest: { id: 6, status: 'failed' } };
-  assert.equal(togglePelicanWorkComparison(selected, failed), selected);
+test('keys distinguish groups, models with delimiters, and successive works by the same model', () => {
+  assert.notEqual(pelicanTargetKey(work(1, 1, 'c', 'a/b')), pelicanTargetKey(work(2, 2, 'b/c', 'a')));
+  assert.notEqual(pelicanTargetKey(work(1, 1, 'same', 'a')), pelicanTargetKey(work(2, 2, 'same', 'b')));
+  assert.notEqual(pelicanWorkKey(work(1)), pelicanWorkKey(work(2)));
 });
 
 test('public gallery and history exclude failed, running and unknown records, including catalog fallback', () => {

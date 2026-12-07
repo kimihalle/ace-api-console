@@ -1,36 +1,41 @@
 import { t, getLocale, formatDuration } from './lib/i18n.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, Bell, Check, CheckCircle2, CircleHelp, Clock3, Copy, CreditCard, Eye, EyeOff,
-  Download, FileText, Gauge, Gift, KeyRound, LayoutDashboard, LockKeyhole, Megaphone,
-  LogOut, Menu, Plus, Search, Settings2, ShieldCheck, Sparkles, Ticket, Trash2, Users,
-  WalletCards, X, Zap,
-} from 'lucide-react';
+  Activity, Bell, Bird, BookOpen, Boxes, Check, CheckCircle2, CircleHelp, Clock3, CreditCard,
+  ImageIcon, KeyRound, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Plus,
+  Sparkles, Ticket, UserRoundPlus, X, Moon, Sun,
+} from './components/icons.jsx';
 import { apiBaseLabel, clearAccessToken, login, logout, newApi, newApiConsoleUrl, register, restoreSession } from './lib/newapi.js';
 import { PublicHome } from './components/PublicPages.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import OAuthCallback from './components/OAuthCallback.jsx';
-import { AccountAvatar, SiteBrand } from './components/Identity.jsx';
-import ModelSelect from './components/ModelSelect.jsx';
+import { AccountAvatar, ConsoleSidebarBrand } from './components/Identity.jsx';
+import AccountDrawer from './components/AccountDrawer.jsx';
+import AccountSettings from './components/AccountSettings.jsx';
+import AccountPassword from './components/AccountPassword.jsx';
+import Keys from './components/ApiKeys.jsx';
+import CopyIconButton from './components/CopyIconButton.jsx';
 import ModelMarketplace from './components/ModelMarketplace.jsx';
 import PelicanSamples from './components/PelicanSamples.jsx';
 import ImageStudio from './components/ImageStudio.jsx';
-import ApiEndpoint from './components/ApiEndpoint.jsx';
-import { formatQuotaDisplay, formatUsdQuota, formatLoggedAmount, formatNumber, formatLogDuration, logTiming, readLogOther, logUsage, usageLogQuery, usageColumns, usageTableColumns, usageGroupLabel, usageCsvRow, csvLine } from './lib/usage-format.js';
+import SiteBanner from './components/SiteBanner.jsx';
+import { formatQuotaDisplay, formatUsdQuota, formatLoggedAmount, formatNumber, formatLogDuration, readLogOther, logUsage, usageLogQuery, usageColumns, usageCsvRow, csvLine } from './lib/usage-format.js';
 import { availableMarketGroups, configuredGroupRatio, marketGroupVendors } from './lib/model-marketplace.js';
 import { consolePage, consolePath, consoleReturnPath, isConsolePath, isBillingPath } from './lib/routes.js';
+import { CONSOLE_THEME_KEY, readConsoleTheme, saveConsoleTheme, applyConsoleTheme } from './lib/console-theme.js';
 import { useLanguage } from './lib/use-language.js';
 import LanguageSwitcher from './components/LanguageSwitcher.jsx';
-import AnnouncementDialog, { AnnouncementContent } from './components/Announcements.jsx';
+import AnnouncementCenterDialog from './components/AnnouncementCenterDialog.jsx';
 import { useAnnouncements } from './lib/use-announcements.js';
-import { tokenRows, fullTokenKey, maskedTokenKey } from './lib/tokens.js';
+import { tokenRows, fullTokenKey } from './lib/tokens.js';
 import { copyText } from './lib/clipboard.js';
 import KeyDialog from './components/KeyDialog.jsx';
 import Dialog from './components/Dialog.jsx';
 import ReferralCard from './components/ReferralCard.jsx';
-import CCSwitchDialog from './components/CCSwitchDialog.jsx';
-import UsageTrend from './components/UsageTrend.jsx';
-import UsageFilters from './components/UsageFilters.jsx';
+import DashboardMetrics from './components/DashboardMetrics.jsx';
+import DashboardModelCharts from './components/DashboardModelCharts.jsx';
+import { aggregateDashboardUsage, dailyUsageWindow, todayUsageWindow } from './lib/usage-trend.js';
+import UsageDashboard from './components/UsageDashboard.jsx';
 import PurchaseStore from './components/PurchaseStore.jsx';
 import PurchaseWorkspace from './components/PurchaseWorkspace.jsx';
 import { usageFilterQuery } from './lib/usage-filters.js';
@@ -40,28 +45,17 @@ import { isExternalDocsHref, resolveDocsHref } from './lib/docs-link.js';
 
 const navItems = [
   { id: 'dashboard', label: '仪表盘', icon: LayoutDashboard },
-  { id: 'redeem', label: '兑换订阅', icon: Ticket },
   { id: 'usage', label: '使用统计', icon: Activity },
   { id: 'keys', label: 'API 密钥', icon: KeyRound },
-  { id: 'models', label: '模型广场', icon: Sparkles },
-  { id: 'images', label: '图片生成', icon: Sparkles },
-  { id: 'pelican', label: '鹈鹕测智', icon: Activity },
-  { id: 'plans', label: '购买订阅', icon: CreditCard },
+  { id: 'models', label: '模型广场', icon: Boxes },
+  { id: 'images', label: '图片生成', icon: ImageIcon },
+  { id: 'pelican', label: '鹈鹕测智', icon: Bird },
+  { id: 'plans', label: '充值与账单', icon: CreditCard },
+  { id: 'referrals', label: '邀请推广', icon: UserRoundPlus },
 ];
 
 const asList = (value) => Array.isArray(value) ? value : value?.items || value?.list || value?.data || [];
-
-function timeRangeQuery(range) {
-  const durations = { '24h': 24 * 60 * 60, '7d': 7 * 24 * 60 * 60, '30d': 30 * 24 * 60 * 60 };
-  const end = Math.floor(Date.now() / 1000);
-  const start = end - (durations[range] || durations['24h']);
-  return new URLSearchParams({ start_timestamp: String(start), end_timestamp: String(end) }).toString();
-}
-
-function formatTokenAccessTime(value) {
-  const timestamp = Number(value);
-  return timestamp > 0 ? new Date(timestamp * 1000).toLocaleString(getLocale()) : t('从未使用');
-}
+const SIDEBAR_PREFERENCE = 'relay.console.sidebar.collapsed';
 
 function timestampToLocalInput(value) {
   const timestamp = Number(value);
@@ -124,6 +118,12 @@ function App() {
   const inConsole = isConsolePath(route);
   const page = consolePage(route);
   const billingActive = isBillingPath(route);
+  useEffect(() => {
+    if (route !== '/console/announcements' && route !== '/console/announcements/') return;
+    const path = consolePath('dashboard');
+    window.history.replaceState(window.history.state, '', path);
+    setRoute(path);
+  }, [route]);
   const [keys, setKeys] = useState([]);
   const [keyPage, setKeyPage] = useState(1);
   const [keyTotal, setKeyTotal] = useState(0);
@@ -137,6 +137,8 @@ function App() {
   const [keyExpiry, setKeyExpiry] = useState('');
   const [keySaving, setKeySaving] = useState(false);
   const [referralCode, setReferralCode] = useState('');
+  const [giftWallet, setGiftWallet] = useState(null);
+  const [promotionInfo, setPromotionInfo] = useState(null);
   const [referralLoading, setReferralLoading] = useState(false);
   const [referralError, setReferralError] = useState('');
   const [referralRevision, setReferralRevision] = useState(0);
@@ -152,7 +154,9 @@ function App() {
   const [userSummary, setUserSummary] = useState(null);
   const [usageRows, setUsageRows] = useState([]);
   const [usageRange, setUsageRange] = useState('24h');
-  const [usageFilters, setUsageFilters] = useState({ model: '', group: '', status: 'all', startDate: '', endDate: '' });
+  const [usageFilters, setUsageFilters] = useState({ requestId: '', tokenName: '', model: '', group: '', status: 'all', startDate: '', endDate: '' });
+  const [usageRecordTab, setUsageRecordTab] = useState('usage');
+  const [usageRevision, setUsageRevision] = useState(0);
   const [usagePage, setUsagePage] = useState(1);
   const [usageTotal, setUsageTotal] = useState(0);
   const [usageLoading, setUsageLoading] = useState(false);
@@ -167,32 +171,75 @@ function App() {
   const [paymentMethod, setPaymentMethod] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [announcementCardOpen, setAnnouncementCardOpen] = useState(false);
+  const [sidebarPreference, setSidebarPreference] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_PREFERENCE) === '1'; }
+    catch { return false; }
+  });
+  const [consoleTheme, setConsoleTheme] = useState(readConsoleTheme);
+  // Entering the model directory uses the compact rail by default.
+  const sidebarCollapsed = sidebarPreference;
+  const sidebarRef = useRef(null);
+  const mobileToggleRef = useRef(null);
+  const announcementTriggerRef = useRef(null);
+  useEffect(() => { setAnnouncementCardOpen(false); }, [route, authUser?.id, modal, workspaceMenuOpen]);
+  useLayoutEffect(() => {
+    if (page !== 'models') return;
+    setSidebarPreference(true);
+    setWorkspaceMenuOpen(false);
+    try { localStorage.setItem(SIDEBAR_PREFERENCE, '1'); }
+    catch { /* The collapsed state still applies for this session. */ }
+  }, [page]);
+  function toggleDesktopSidebar() {
+    setProfileOpen(false);
+    const collapsed = !sidebarPreference;
+    setSidebarPreference(collapsed);
+    try { localStorage.setItem(SIDEBAR_PREFERENCE, collapsed ? '1' : '0'); }
+    catch { /* The preference still works for this session. */ }
+  }
+  function toggleMobileSidebar() {
+    setProfileOpen(false);
+    const open = !workspaceMenuOpen;
+    setWorkspaceMenuOpen(open);
+    if (open) window.setTimeout(() => sidebarRef.current?.querySelector('.console-sidebar-close')?.focus({ preventScroll: true }), 80);
+    else mobileToggleRef.current?.focus({ preventScroll: true });
+  }
   const [siteStatus, setSiteStatus] = useState(null);
   const [cachedBranding] = useState(readCachedBranding);
   const siteBranding = siteStatus || cachedBranding;
   useEffect(() => { applySiteBranding(siteBranding, route); }, [siteBranding, route, language]);
+  useLayoutEffect(() => {
+    applyConsoleTheme(inConsole, consoleTheme);
+  }, [inConsole, consoleTheme]);
+  useEffect(() => {
+    const syncTheme = (event) => {
+      if (event.key === CONSOLE_THEME_KEY || event.key === null) setConsoleTheme(readConsoleTheme());
+    };
+    window.addEventListener('storage', syncTheme);
+    return () => window.removeEventListener('storage', syncTheme);
+  }, []);
   const [siteNotice, setSiteNotice] = useState('');
-  const [pricingCatalog, setPricingCatalog] = useState({ vendors: [], usable_group: {}, group_ratio: {}, supported_endpoint: {} });
+  const [pricingCatalog, setPricingCatalog] = useState({ vendors: [], usable_group: {}, group_ratio: {}, supported_endpoint: {}, promotion_enabled: false, gift_groups: [], gift_only_groups: [], trial_tab_name: '', paid_tab_name: '' });
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(false);
   const [pelicanMenuEnabled, setPelicanMenuEnabled] = useState(true);
   const imageStudioMenuEnabled = siteStatus?.image_studio_enabled === true;
   const [keyGroup, setKeyGroup] = useState('');
-  const workspaceNavRef = useRef(null);
   const groups = useMemo(() => availableMarketGroups(pricingCatalog.usable_group, pricingCatalog.group_ratio, pricingCatalog.group_display_order), [pricingCatalog, language]);
-  const keyGroupOptions = useMemo(() => groups.map(({ value, label }, index) => {
+  const keyGroupOptions = useMemo(() => groups.map(({ value, label }) => {
     const brands = marketGroupVendors(userModels, value).slice(0, 3);
     return {
       value,
       label,
       ratio: configuredGroupRatio(pricingCatalog.group_ratio, value),
-      ratioTone: index % 6,
       icon: <span className="key-group-icons" role="img" aria-label={brands.map((brand) => brand.name).join('、') || t('暂无可用模型')}>
         {brands.length ? brands.map((brand) => <span className="key-group-icon" key={`${brand.name}-${brand.icon}`} aria-hidden="true"><VendorIcon name={brand.icon} fallback={brand.name.slice(0, 1)} size={18} /></span>) : <span className="key-group-icon is-empty" aria-hidden="true"><Activity size={16} /></span>}
       </span>,
     };
   }), [groups, pricingCatalog.group_ratio, userModels, language]);
-  const announcements = useAnnouncements({ userId: inConsole && !authLoading ? authUser?.id : null, status: siteStatus, notice: siteNotice, blocked: Boolean(modal) || page === 'plans' });
+  // Keep announcement reading on the bell's single shared center. Never
+  // interrupt users with the legacy reminder dialog while navigating pages.
+  const announcements = useAnnouncements({ userId: inConsole && !authLoading ? authUser?.id : null, status: siteStatus, notice: siteNotice, blocked: true, inboxActive: announcementCardOpen });
 
   useEffect(() => {
     if (!groups.length) return;
@@ -240,7 +287,7 @@ function App() {
       }
     };
     const refreshBranding = (event) => {
-      if (event instanceof StorageEvent && !['ace-branding-updated', 'ace-image-studio-updated'].includes(event.key)) return;
+      if (event instanceof StorageEvent && !['ace-branding-updated', 'ace-image-studio-updated', 'ace-status-updated'].includes(event.key)) return;
       refresh();
     };
     refresh();
@@ -297,9 +344,13 @@ function App() {
         const modelData = modelResult.status === 'fulfilled' ? modelResult.value : [];
         const pricing = pricingResult.status === 'fulfilled' && pricingResult.value?.success !== false ? pricingResult.value : null;
         setUserModels(normalizeModelCatalog(modelData, pricing));
-        setPricingCatalog({ vendors: pricing?.vendors || [], usable_group: pricing?.usable_group || {}, group_ratio: pricing?.group_ratio || {}, group_display_order: pricing?.group_display_order || [], supported_endpoint: pricing?.supported_endpoint || {} });
+        setPricingCatalog({ vendors: pricing?.vendors || [], usable_group: pricing?.usable_group || {}, group_ratio: pricing?.group_ratio || {}, group_display_order: pricing?.group_display_order || [], supported_endpoint: pricing?.supported_endpoint || {}, promotion_enabled: pricing?.promotion_enabled === true, gift_groups: pricing?.gift_groups || [], gift_only_groups: pricing?.gift_only_groups || [], trial_tab_name: pricing?.trial_tab_name || '', paid_tab_name: pricing?.paid_tab_name || '' });
         setCatalogError(!pricing);
         setCatalogLoading(false);
+        if (page === 'models' && pricing?.promotion_enabled && pricing.gift_groups?.length) {
+          const wallet = await newApi.giftWallet().catch(() => null);
+          if (active) setGiftWallet(wallet);
+        }
       } finally {
         inFlight = false;
         if (refreshAgain && active) {
@@ -376,36 +427,33 @@ function App() {
   }, [route]);
 
   useEffect(() => {
-    if (!inConsole) return;
-    const revealCurrentPage = () => {
-      const nav = workspaceNavRef.current;
-      const selected = nav?.querySelector('[aria-current="page"]');
-      if (!selected || nav.scrollWidth <= nav.clientWidth) return;
-      const left = selected.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
-      nav.scrollTo({ left: left - (nav.clientWidth - selected.clientWidth) / 2 });
-    };
-    revealCurrentPage();
-    window.addEventListener('resize', revealCurrentPage);
-    return () => window.removeEventListener('resize', revealCurrentPage);
-  }, [route, page, authUser?.id, workspaceMenuOpen]);
-
-  useEffect(() => {
     if (!workspaceMenuOpen) return;
-    const closeOutside = (event) => { if (!event.target.closest('.workspace-header')) setWorkspaceMenuOpen(false); };
-    const escape = (event) => { if (event.key === 'Escape') setWorkspaceMenuOpen(false); };
+    const panel = sidebarRef.current;
+    const trigger = mobileToggleRef.current;
+    const desktop = window.matchMedia('(min-width: 981px)');
+    const onResize = () => { if (desktop.matches) setWorkspaceMenuOpen(false); };
+    requestAnimationFrame(() => requestAnimationFrame(() => panel?.querySelector('.console-sidebar-close')?.focus({ preventScroll: true })));
+    const closeOutside = (event) => {
+      if (!event.target.closest('.console-sidebar') && !event.target.closest('.workspace-menu-toggle')) setWorkspaceMenuOpen(false);
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') { setWorkspaceMenuOpen(false); return; }
+      if (event.key !== 'Tab' || !panel) return;
+      const links = Array.from(panel.querySelectorAll('a[href], button:not([disabled])')).filter((el) => el.getClientRects().length);
+      const first = links[0], last = links.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
     document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', escape); };
+    document.addEventListener('keydown', handleKey);
+    desktop.addEventListener('change', onResize);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', handleKey);
+      desktop.removeEventListener('change', onResize);
+      if (!desktop.matches && (panel?.contains(document.activeElement) || document.activeElement === document.body || document.querySelector(':focus')?.closest('.console-main-area'))) trigger?.focus({ preventScroll: true });
+    };
   }, [workspaceMenuOpen]);
-
-  useEffect(() => {
-    if (!profileOpen) return;
-    const close = (event) => { if (!event.target.closest('.profile-menu-wrap')) setProfileOpen(false); };
-    const escape = (event) => { if (event.key === 'Escape') setProfileOpen(false); };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
-  }, [profileOpen]);
 
   useEffect(() => {
     if (!inConsole || !authUser) return;
@@ -413,16 +461,25 @@ function App() {
     setBackendError('');
     const load = async () => {
       try {
-        if (page === 'dashboard') {
+        if (page === 'dashboard' || page === 'referrals') {
           setReferralLoading(true);
           setReferralError('');
-          const [self, usage, subscription, affiliate] = await Promise.allSettled([newApi.currentUser(), newApi.usageStats(`?${timeRangeQuery('7d')}`), newApi.currentSubscription(), newApi.affiliateCode()]);
+          if (page === 'dashboard') setUserSummary(null);
+          const [self, affiliate, gift, promotion, recent] = await Promise.allSettled([newApi.currentUser(), newApi.affiliateCode(), newApi.giftWallet(), newApi.promotion(), ...(page === 'dashboard' ? [newApi.usageLogs('?p=1&size=5&type=2&usage_only=true')] : [])]);
           if (!active) return;
           if (self.status === 'fulfilled') setAuthUser(self.value);
-          setUserSummary({ usage: usage.status === 'fulfilled' ? usage.value : null, subscription: subscription.status === 'fulfilled' ? subscription.value : null });
-          const code = affiliate.status === 'fulfilled' && typeof affiliate.value === 'string' ? affiliate.value : '';
+          setUserSummary({ userId: authUser?.id, scope: page, ...(page === 'dashboard' ? { recent: recent?.status === 'fulfilled' ? asList(recent.value) : [], recentError: recent?.status === 'rejected' } : {}) });
+          const promotionData = promotion.status === 'fulfilled' ? promotion.value : null;
+          const promotionEnabled = promotionData?.enabled === true;
+          setPromotionInfo(promotionData);
+          setGiftWallet(gift.status === 'fulfilled' ? gift.value : null);
+          const code = promotionEnabled
+            ? (promotionData.code_enabled ? promotionData.code || '' : '')
+            : affiliate.status === 'fulfilled' && typeof affiliate.value === 'string' ? affiliate.value : '';
           setReferralCode(code);
-          if (!code) setReferralError(affiliate.reason?.message || t('邀请链接暂时不可用'));
+          if (!code && !(promotionEnabled && promotionData?.code_enabled === false)) {
+            setReferralError((promotionEnabled ? promotion.reason?.message : affiliate.reason?.message) || t('邀请链接暂时不可用'));
+          }
         } else if (page === 'redeem') {
           const info = await newApi.topUpInfo();
           if (active) setTopUpInfo(info);
@@ -446,17 +503,35 @@ function App() {
           setUsageLoading(true);
           setUsageRows([]);
           setUsageTotal(0);
-          setUserSummary((current) => ({ ...current, usage: null }));
-          const rangeQuery = usageFilterQuery(usageRange, usageFilters).toString();
-          const pageParams = usageLogQuery(rangeQuery);
-          pageParams.set('p', String(usagePage));
-          pageParams.set('size', '20');
-          const pageQuery = pageParams.toString();
-          const [stats, logs] = await Promise.all([newApi.usageStats(`?${usageLogQuery(rangeQuery)}`), newApi.usageLogs(`?${pageQuery}`)]);
-          if (active) {
-            setUserSummary((current) => ({ ...current, usage: stats }));
-            setUsageRows(asList(logs));
-            setUsageTotal(Number(logs?.total || 0));
+          setUserSummary({ userId: authUser?.id, scope: 'usage', usage: null });
+          if (usageRecordTab === 'management') {
+            const params = new URLSearchParams({ category: 'security', p: String(usagePage), size: '20' });
+            const logs = await newApi.auditLogs(`?${params.toString()}`);
+            if (active) {
+              setUsageRows(asList(logs));
+              setUsageTotal(Number(logs?.total || 0));
+            }
+          } else {
+            const queryFilters = usageRecordTab === 'topups'
+              ? { startDate: usageFilters.startDate, endDate: usageFilters.endDate, status: 'all' }
+              : usageFilters;
+            const rangeParams = usageFilterQuery(usageRange, queryFilters);
+            const pageParams = usageRecordTab === 'topups' ? rangeParams : usageLogQuery(rangeParams);
+            if (usageRecordTab === 'topups') pageParams.set('type', '1');
+            pageParams.set('p', String(usagePage));
+            pageParams.set('size', '20');
+            const pageQuery = pageParams.toString();
+            const statsParams = usageLogQuery(rangeParams);
+            // The current-user statistics endpoint has no request_id predicate.
+            // Skip it for exact-ID searches rather than requesting an unrelated aggregate.
+            const [stats, logs] = usageRecordTab === 'topups'
+              ? [null, await newApi.usageLogs(`?${pageQuery}`)]
+              : await Promise.all([usageFilters.requestId ? Promise.resolve(null) : newApi.usageStats(`?${statsParams}`), newApi.usageLogs(`?${pageQuery}`)]);
+            if (active) {
+              setUserSummary((current) => ({ ...current, userId: authUser?.id, scope: 'usage', usage: stats }));
+              setUsageRows(asList(logs));
+              setUsageTotal(Number(logs?.total || 0));
+            }
           }
         } else if (billingActive) {
           setBillLoading(true);
@@ -474,12 +549,12 @@ function App() {
         if (active && page === 'usage') setUsageLoading(false);
         if (active && page === 'keys') setKeyLoading(false);
         if (active && billingActive) setBillLoading(false);
-        if (active && page === 'dashboard') setReferralLoading(false);
+        if (active && (page === 'dashboard' || page === 'referrals')) setReferralLoading(false);
       }
     };
     load();
     return () => { active = false; };
-  }, [route, page, billingActive, authUser?.id, usageRange, usageFilters, usagePage, keySearch, keyPage, billPage, keyRevision, referralRevision]);
+  }, [route, page, billingActive, authUser?.id, usageRange, usageFilters, usageRecordTab, usagePage, usageRevision, keySearch, keyPage, billPage, keyRevision, referralRevision]);
 
   useEffect(() => {
     if (page !== 'usage' || !authUser?.id) return;
@@ -488,32 +563,52 @@ function App() {
     return () => { active = false; };
   }, [page, authUser?.id]);
 
-  const signOut = async () => {
+  const signOut = async (destination = '/') => {
     try { await logout(); } catch { clearAccessToken(); }
     setAuthUser(null);
     setKeys([]);
+    setUserSummary(null);
     setCreatedKey('');
     setReferralCode('');
+    setGiftWallet(null);
+    setPromotionInfo(null);
     setModal('');
-    go('/');
+    go(destination);
   };
 
   if (route === '/') return <PublicHome onNavigate={go} status={siteStatus} branding={siteBranding} />;
   if (/^\/oauth\/[a-zA-Z0-9_-]+\/?$/.test(route)) return <OAuthCallback key={route} branding={siteBranding} provider={route.split('/')[2]} onNavigate={go} onAuthenticated={(user, destination) => { setAuthUser(user); go(destination); }} />;
   if (['/login', '/register', '/forgot-password', '/user/reset', '/reset'].includes(route)) return <AuthPage key={route} branding={siteBranding} mode={route === '/user/reset' || route === '/reset' ? 'reset' : route.slice(1)} onNavigate={go} onAuthenticated={(user) => { setAuthUser(user); go(consoleReturnPath(window.location.search)); }} />;
-  if (route === '/admin') return <RouteLoading />;
-  if (inConsole && (authLoading || !authUser)) return <RouteLoading />;
+  if (route === '/admin') return null;
+  if (inConsole && (authLoading || !authUser)) return null;
   if (!inConsole || !authUser) return <PublicHome onNavigate={go} />;
   if (!consolePage(route)) return <div className="route-loading"><LanguageSwitcher /><h1>{t('页面不存在')}</h1><button className="button primary" onClick={() => go(consolePath('dashboard'))}>{t('返回仪表盘')}</button></div>;
-  if (page === 'images' && (!siteStatus || !imageStudioMenuEnabled)) return <RouteLoading />;
+  if (page === 'images' && (!siteStatus || !imageStudioMenuEnabled)) return null;
 
-  const visibleNavItems = navItems.filter((item) => (item.id !== 'pelican' || pelicanMenuEnabled) && (item.id !== 'images' || imageStudioMenuEnabled));
-  const current = visibleNavItems.find((item) => item.id === page) ?? visibleNavItems[0];
+  const visibleNavItems = navItems.filter((item) => item.id !== 'redeem' && (item.id !== 'pelican' || pelicanMenuEnabled) && (item.id !== 'images' || imageStudioMenuEnabled));
+  const current = page === 'profile' || page === 'password'
+    ? { label: page === 'password' ? '修改密码' : '个人设置' }
+    : visibleNavItems.find((item) => item.id === (page === 'redeem' ? 'plans' : page)) ?? visibleNavItems[0];
+  const announcementLabel = announcements.unreadCount ? t('查看公告，未读 {count} 条', { count: announcements.unreadCount }) : t('查看公告');
+  const sidebarDocsHref = resolveDocsHref(siteStatus?.docs_link);
+  const sidebarExternalDocs = isExternalDocsHref(sidebarDocsHref);
+  const sidebarGroups = [
+    { label: '工作区', ids: ['dashboard', 'models'] },
+    { label: '用量与账户', ids: ['usage', 'keys', 'plans', 'referrals'] },
+    { label: '创作工具', ids: ['images', 'pelican'] },
+  ].map((group) => ({ ...group, items: visibleNavItems.filter((item) => group.ids.includes(item.id)) })).filter((group) => group.items.length);
+  sidebarGroups.push({ label: '资源', items: [{ id: 'docs', label: '查看文档', icon: BookOpen, href: sidebarDocsHref, external: sidebarExternalDocs }] });
 
   const notify = (message) => {
     setToast(message);
     window.setTimeout(() => setToast(''), 2600);
   };
+
+  function toggleConsoleTheme() {
+    const next = consoleTheme === 'dark' ? 'light' : 'dark';
+    setConsoleTheme(next);
+    saveConsoleTheme(next);
+  }
 
   const createKey = async (event) => {
     event.preventDefault();
@@ -729,9 +824,8 @@ function App() {
       const payload = { plan_id: selectedPlan.id };
       if (paymentMethod === 'balance') {
         await newApi.buySubscription(payload);
-        const [self, subscription] = await Promise.all([newApi.currentUser(), newApi.currentSubscription()]);
+        const self = await newApi.currentUser();
         setAuthUser(self);
-        setUserSummary((current) => ({ ...current, subscription }));
         setModal('');
         go(consolePath('dashboard'));
         notify(t("订阅已开通"));
@@ -773,105 +867,220 @@ function App() {
   };
 
   return (
-    <div className="app-shell console-shell console-topnav">
-      <header className="workspace-header">
-        <div className="workspace-header-main">
-          <SiteBrand status={siteBranding} className="brand" logoClassName="brand-mark console-brand-mark" nameClassName="brand-word" onNavigate={() => { setWorkspaceMenuOpen(false); go('/'); }} />
-          <nav ref={workspaceNavRef} id="workspace-navigation" className={`workspace-nav ${workspaceMenuOpen ? 'is-open' : ''}`} aria-label={t("工作区导航")}>{visibleNavItems.map(({ id, label }) => <a key={id} href={consolePath(id)} className={`workspace-nav-link ${page === id ? 'active' : ''}`} aria-current={page === id ? 'page' : undefined} onClick={(event) => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate(id); }}><span>{t(label)}</span></a>)}</nav>
-          <div className="workspace-header-actions">
-            <LanguageSwitcher />
-            <button className="workspace-menu-toggle" onClick={() => { setProfileOpen(false); setWorkspaceMenuOpen((open) => !open); }} aria-label={workspaceMenuOpen ? t("关闭导航菜单") : t("打开导航菜单")} aria-controls="workspace-navigation" aria-expanded={workspaceMenuOpen}>{workspaceMenuOpen ? <X size={20} /> : <Menu size={20} />}</button>
-            <div className="profile-menu-wrap"><button className="profile-button" onClick={() => { setWorkspaceMenuOpen(false); setProfileOpen((open) => !open); }} aria-label={t("账户菜单")} aria-expanded={profileOpen}><AccountAvatar user={authUser} name={username} /><span className="profile-name">{username}</span></button>{profileOpen && <div className="profile-menu"><button onClick={() => { setProfileOpen(false); go('/'); }}>{t("返回首页")}</button>{isAdmin && <button onClick={() => { setProfileOpen(false); go('/admin'); }}>{t("管理工作台")}</button>}<button className="profile-menu-danger" onClick={signOut}><LogOut size={14} />{t("退出登录")}</button></div>}</div>
+    <div className="app-shell console-shell console-sidebar-layout" data-page={page} data-theme={consoleTheme} data-rail={sidebarCollapsed ? 'compact' : 'full'}>
+      <SiteBanner status={siteStatus} className="site-banner-global" />
+      {workspaceMenuOpen && <button className="console-mobile-scrim" tabIndex={-1} aria-label={t("关闭导航菜单")} onClick={() => setWorkspaceMenuOpen(false)} />}
+      <aside ref={sidebarRef} id="workspace-sidebar" className={`console-sidebar ${workspaceMenuOpen ? 'sidebar-open' : ''}`} aria-label={t("工作区导航")}>
+        <div className="console-sidebar-brand-row"><ConsoleSidebarBrand status={siteBranding} collapsed={sidebarCollapsed} className="brand console-sidebar-brand" logoClassName="brand-mark console-brand-mark" nameClassName="brand-word" onNavigate={() => { setWorkspaceMenuOpen(false); go('/'); }} /><button type="button" className="console-sidebar-close" aria-label={t("关闭导航菜单")} onClick={() => { setProfileOpen(false); setWorkspaceMenuOpen(false); }}><X size={18} /></button></div>
+        <nav id="workspace-navigation" className="console-nav" aria-label={t("工作区导航")}>
+          {sidebarGroups.map((group) => <div className="console-nav-group" key={group.label} role="group" aria-label={t(group.label)}>
+            {group.items.map(({ id, label, icon: Icon, href, external }) => {
+              const active = page === id || (page === 'redeem' && id === 'plans');
+              const navLabel = id === 'plans' ? t('充值订阅') : t(label);
+              return <a key={id} href={href || consolePath(id)} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}
+                className={`console-nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} aria-label={navLabel} title={sidebarCollapsed ? navLabel : undefined}
+                onClick={(event) => {
+                  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  if (id === 'docs') { setWorkspaceMenuOpen(false); return; }
+                  event.preventDefault();
+                  navigate(id);
+                }}>
+                <span className="console-nav-icon" aria-hidden="true"><Icon size={22} /></span>
+                <span className="console-nav-label">{navLabel}</span>
+              </a>;
+            })}
+          </div>)}
+        </nav>
+      </aside>
+      <div className="console-main-area">
+        <header className="workspace-header">
+          <div className="workspace-header-main">
+            <div className="workspace-header-context">
+              <button type="button" ref={mobileToggleRef} className="workspace-menu-toggle" onClick={toggleMobileSidebar} aria-label={workspaceMenuOpen ? t("关闭导航菜单") : t("打开导航菜单")} aria-controls="workspace-sidebar" aria-expanded={workspaceMenuOpen}>{workspaceMenuOpen ? <X size={19} /> : <Menu size={19} />}</button>
+              <button type="button" className="workspace-rail-toggle" onClick={toggleDesktopSidebar} aria-controls="workspace-sidebar" aria-expanded={!sidebarCollapsed}
+                title={t(sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏')} aria-label={t(sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏')}>
+                {sidebarCollapsed ? <PanelLeftOpen size={22} aria-hidden="true" /> : <PanelLeftClose size={22} aria-hidden="true" />}
+              </button>
+              {page === 'models'
+                ? <div className="workspace-breadcrumb" id="workspace-page-title"><span>{t("工作台")}</span><span aria-hidden="true">/</span><strong>{t(current.label)}</strong></div>
+                : <h1 id="workspace-page-title">{t(current.label)}</h1>}
+            </div>
+            <div className="workspace-header-actions">
+              {page === 'models' && !catalogLoading && !catalogError && <span className="workspace-catalog-state"><i aria-hidden="true" />{t('目录已同步')}</span>}
+              <button type="button" className="workspace-theme-toggle" onClick={toggleConsoleTheme}
+                aria-label={t(consoleTheme === 'dark' ? '切换到浅色模式' : '切换到暗色模式')}
+                title={t(consoleTheme === 'dark' ? '切换到浅色模式' : '切换到暗色模式')}
+                aria-pressed={consoleTheme === 'dark'}>
+                {consoleTheme === 'dark' ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
+              </button>
+              <div className="workspace-announcement-anchor">
+                <button type="button" ref={announcementTriggerRef} className="workspace-announcement-button" onClick={() => {
+                  setAnnouncementCardOpen(true);
+                }} title={announcementLabel} aria-label={announcementLabel} aria-haspopup="dialog"
+                  aria-expanded={announcementCardOpen} aria-controls={announcementCardOpen ? 'workspace-announcement-center' : undefined}>
+                  <Bell size={19} aria-hidden="true" />
+                  {announcements.unreadCount > 0 && <span className="workspace-announcement-count" aria-hidden="true">{announcements.unreadCount}</span>}
+                </button>
+              </div>
+              <LanguageSwitcher />
+              <button type="button" className="workspace-account-button" onClick={() => setProfileOpen(true)}
+                aria-label={t('账户菜单')} title={t('账户菜单')} aria-haspopup="dialog" aria-expanded={profileOpen}>
+                <AccountAvatar user={authUser} name={username} />
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
-      <main className={`main-content ${page === 'dashboard' ? 'dashboard-view' : ''}`}>
-        <div className="page-heading">
-          <div>
-            {page === 'dashboard' ? <><h1>{t("欢迎回来，")}{username}</h1><p>{t("你的模型工作区概览")}</p></> : <><h1>{current.label === 'API 密钥' ? t("API 密钥管理") : t(current.label)}</h1><p>{pageSubtitle(page)}</p></>}
-          </div>
-          {page === 'keys' && <button className="button primary" onClick={() => { setKeyError(''); setKeyName(''); setKeyLimit(''); setKeyExpiry(''); setModal('new-key'); }}><Plus size={17} />{t("创建新密钥")}</button>}
-        </div>
+        </header>
+        <main className={`main-content ${page === 'dashboard' ? 'dashboard-view' : ''}`} aria-labelledby="workspace-page-title">
         {backendError && <div className="backend-error-banner"><CircleHelp size={16} /><span>{t(backendError)}</span><button onClick={() => setBackendError('')}>{t("关闭")}</button></div>}
-        {page === 'dashboard' && <Dashboard user={authUser} status={siteStatus} summary={userSummary} announcements={announcements.items} announcementUnread={announcements.unreadCount} onAnnouncement={announcements.show} onNavigate={navigate} onToast={notify} referralCode={referralCode} referralLoading={referralLoading} referralError={referralError} onReferralRetry={() => setReferralRevision((value) => value + 1)} onReferralCopy={copyReferral} onReferralTransfer={() => { setReferralTransferError(''); setModal('transfer-referral'); }} />}
-        {page === 'redeem' && <Redeem value={redeem} enabled={topUpInfo?.enable_redemption !== false} onChange={setRedeem} onSubmit={redeemCode} />}
-        {page === 'usage' && <Usage data={userSummary?.usage} totalConsumed={authUser?.used_quota} status={siteStatus} rows={usageRows} range={usageRange} onRange={(value) => { setUsageRange(value); setUsagePage(1); }} filters={usageFilters} models={userModels} groups={groups} onApplyFilters={(filters, range) => { setUsageFilters(filters); setUsageRange(range); setUsagePage(1); }} page={usagePage} total={usageTotal} loading={usageLoading} onPage={setUsagePage} onExport={exportUsage} exportBusy={exportBusy} />}
-        {page === 'keys' && <Keys keys={keys} search={keySearch} onSearch={(value) => { setKeySearch(value); setKeyPage(1); }} page={keyPage} total={keyTotal} loading={keyLoading} onPage={setKeyPage} onConfigure={openKeyConfig} onReveal={revealKey} onCopy={copyKey} onToggle={toggleKey} onDelete={removeKey} onToast={notify} catalog={userModels} status={siteStatus} catalogLoading={catalogLoading} />}
-        {page === 'models' && <ModelMarketplace models={userModels} groups={groups} catalog={pricingCatalog} quota={authUser?.quota} userGroup={authUser?.group} status={siteStatus} loading={catalogLoading} error={catalogError} onToast={notify} />}
+        {page === 'profile' && <AccountSettings user={authUser} status={siteStatus} onBack={() => navigate('dashboard')} onChangePassword={() => navigate('password')} />}
+        {page === 'password' && <AccountPassword user={authUser} onBack={() => navigate('profile')} onRequireLogin={() => signOut('/login?password_changed=1')} />}
+        {page === 'dashboard' && <Dashboard key={authUser?.id} user={authUser} status={siteStatus} summary={userSummary?.userId === authUser?.id && userSummary?.scope === 'dashboard' ? userSummary : null} giftWallet={giftWallet} promotion={promotionInfo} models={userModels} onNavigate={navigate} onToast={notify} />}
+        {page === 'referrals' && <div className="page-stack referral-page"><ReferralCard key={authUser?.id} user={authUser} status={siteStatus} promotion={promotionInfo} code={referralCode} loading={referralLoading} error={referralError} onRetry={() => setReferralRevision((value) => value + 1)} onCopy={copyReferral} onTransfer={() => { setReferralTransferError(''); setModal('transfer-referral'); }} /></div>}
+        {page === 'usage' && <UsageDashboard data={userSummary?.usage} status={siteStatus} rows={usageRows} recordTab={usageRecordTab} onRecordTab={(value) => { setUsageRecordTab(value); setUsagePage(1); }} range={usageRange} onRange={(value) => { setUsageRange(value); setUsagePage(1); }} filters={usageFilters} models={userModels} groups={groups} onApplyFilters={(filters, range) => { setUsageFilters(filters); setUsageRange(range); setUsagePage(1); }} page={usagePage} total={usageTotal} loading={usageLoading} onPage={setUsagePage} onRefresh={() => setUsageRevision((value) => value + 1)} onExport={exportUsage} exportBusy={exportBusy} />}
+        {page === 'keys' && <Keys keys={keys} search={keySearch} onSearch={(value) => { setKeySearch(value); setKeyPage(1); }} page={keyPage} total={keyTotal} loading={keyLoading} onCreate={() => { setKeyError(''); setKeyName(''); setKeyLimit(''); setKeyExpiry(''); setModal('new-key'); }} onPage={setKeyPage} onConfigure={openKeyConfig} onReveal={revealKey} onCopy={copyKey} onToggle={toggleKey} onDelete={removeKey} onToast={notify} catalog={userModels} status={siteStatus} catalogLoading={catalogLoading} />}
+        {page === 'models' && <ModelMarketplace models={userModels} groups={groups} catalog={pricingCatalog} quota={authUser?.quota} giftQuota={giftWallet?.available_quota} userGroup={authUser?.group} status={siteStatus} loading={catalogLoading} error={catalogError} onToast={notify} />}
         {page === 'images' && imageStudioMenuEnabled && <ImageStudio models={userModels} userId={authUser?.id} onToast={notify} />}
         {page === 'pelican' && <PelicanSamples />}
-        {page === 'plans' && <PurchaseWorkspace activeTab={billingActive ? 'bills' : 'purchase'} onTabChange={(tab) => { const path = consolePath(tab === 'bills' ? 'bills' : 'plans'); if (path !== route) go(path); }}
-          purchase={<PurchaseStore user={authUser} status={siteStatus} onToast={notify} onBalanceChange={() => { newApi.currentUser().then(setAuthUser).catch(() => {}); }} />}
-          bills={<Bills rows={billRows} page={billPage} total={billTotal} loading={billLoading} onPage={setBillPage} />} />}
-      </main>
+        {(page === 'plans' || page === 'redeem') && <PurchaseWorkspace activeTab={billingActive ? 'bills' : 'purchase'} user={authUser} status={siteStatus} giftWallet={giftWallet} onTabChange={(tab) => { const path = consolePath(tab === 'bills' ? 'bills' : 'plans'); if (path !== route) go(path); }}
+          purchase={<div className="billing-purchase-stack"><PurchaseStore user={authUser} status={siteStatus} onToast={notify} onBalanceChange={() => { newApi.currentUser().then(setAuthUser).catch(() => {}); }} /><Redeem value={redeem} enabled={topUpInfo?.enable_redemption !== false} onChange={setRedeem} onSubmit={redeemCode} /></div>}
+          bills={<Bills rows={billRows} page={billPage} total={billTotal} loading={billLoading} onPage={setBillPage} user={authUser} status={siteStatus} />} />}
+        </main>
+      </div>
       {modal === 'transfer-referral' ? <Dialog title={t('转入余额')} className="referral-transfer-dialog" onClose={() => { if (!referralBusy) setModal(''); }}><p className="transfer-description">{t('将全部邀请奖励转入账户余额，用于模型调用。')}</p><div className="transfer-amount">{formatQuotaDisplay(authUser?.aff_quota, siteStatus)}</div>{referralTransferError && <p className="form-error" role="alert">{t(referralTransferError)}</p>}<div className="modal-actions"><button className="button outline" disabled={referralBusy} onClick={() => setModal('')}>{t('取消')}</button><button className="button primary" disabled={referralBusy} onClick={transferReferral}>{t(referralBusy ? '正在转入…' : '确认转入')}</button></div></Dialog>
         : modal && <KeyDialog type={modal} name={keyName} setName={setKeyName} keyLimit={keyLimit} setKeyLimit={setKeyLimit} keyExpiry={keyExpiry} setKeyExpiry={setKeyExpiry} keySaving={keySaving} createdKey={createdKey} error={keyError} onClose={() => { if (keySaving) return; setModal(''); setCreatedKey(''); setKeyError(''); setEditingKey(null); }} onCreate={createKey} onUpdate={updateKey} onToast={notify} keyGroup={keyGroup} onKeyGroup={setKeyGroup} keyGroupOptions={keyGroupOptions} />}
       {toast && <div className="toast"><CheckCircle2 size={17} />{t(toast)}</div>}
-      {announcements.open && <AnnouncementDialog items={announcements.items} mode={announcements.mode} selected={announcements.selected} read={announcements.read} unreadCount={announcements.unreadCount} onSelect={announcements.select} onList={announcements.show} onMarkAllRead={announcements.markAllRead} onClose={announcements.close} />}
+      {profileOpen && <AccountDrawer user={authUser} status={siteStatus} isAdmin={isAdmin} onClose={() => setProfileOpen(false)} onNavigate={(destination) => destination === 'home' ? go('/') : navigate(destination)} onAdmin={() => window.location.assign(newApiConsoleUrl())} onSignOut={signOut} />}
+      {announcementCardOpen && <AnnouncementCenterDialog id="workspace-announcement-center" triggerRef={announcementTriggerRef}
+        items={announcements.items} read={announcements.read} unreadCount={announcements.unreadCount}
+        onRead={announcements.markRead} onMarkAllRead={announcements.markAllRead} onClose={() => setAnnouncementCardOpen(false)} />}
     </div>
   );
 }
 
-function pageSubtitle(page) {
-  return ({
-    redeem: t("使用兑换码激活你的订阅服务"),
-    usage: t("查看模型调用和消费明细"),
-    keys: t("创建和管理你的 API 访问密钥"),
-    models: t("浏览可用模型、价格和接入方式"),
-    images: t("用已有密钥生成图片"),
-    pelican: t("查看各分组模型的动态卡片、源代码和每小时记录"),
-    plans: t('购买额度，查看充值与订阅账单'),
-  })[page] ?? '';
+function dashboardLogTime(value) {
+  const timestamp = Number(value);
+  return timestamp > 0
+    ? new Date(timestamp * 1000).toLocaleString(getLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '—';
 }
 
-function SectionTitle({ title, detail, action }) {
-  return <div className="section-title"><div><h2>{title}</h2>{detail && <p>{detail}</p>}</div>{action}</div>;
-}
+function Dashboard({ user, status, summary, giftWallet, promotion, models = [], onNavigate, onToast }) {
+  const [trend, setTrend] = useState({ userId: user?.id, state: 'loading', rows: [], period: null });
+  const [trendRevision, setTrendRevision] = useState(0);
+  const [tokenSummaryRevision, setTokenSummaryRevision] = useState(0);
+  const [tokenSummary, setTokenSummary] = useState({ userId: user?.id, state: 'loading', data: null });
+  const recent = Array.isArray(summary?.recent) ? summary.recent : [];
+  const modelDirectory = useMemo(() => new Map(models.map((model) => [String(model.name || '').toLocaleLowerCase(), model])), [models]);
+  const endpoint = `${apiBaseLabel().replace(/\/+$/, '')}/v1`;
+  const slash = String.fromCharCode(92);
+  const exampleRequest = [
+    `curl "${endpoint}/chat/completions" ${slash}`,
+    `  -H "Authorization: Bearer YOUR_API_KEY" ${slash}`,
+    `  -H "Content-Type: application/json" ${slash}`,
+    `  -d '${JSON.stringify({ model: 'YOUR_MODEL', messages: [{ role: 'user', content: '你好' }] })}'`,
+  ].join('\n');
+  const copyExample = async () => {
+    try { await copyText(exampleRequest); onToast(t('示例请求已复制')); }
+    catch { onToast(t('复制失败，请手动复制')); }
+  };
+  const trendState = status?.enable_data_export === false ? 'disabled' : (trend.userId === user?.id ? trend.state : 'loading');
+  const trendPeriod = trend.userId === user?.id ? trend.period : null;
+  const trendRows = trend.userId === user?.id ? trend.rows : [];
+  const chartData = trendState === 'ready' ? trend.chartData : null;
 
-function Metric({ icon: Icon, label, value, note, tone = 'orange' }) {
-  return <div className="metric"><div className={`metric-icon ${tone}`}><Icon size={18} /></div><div className="metric-copy"><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div></div>;
-}
+  useEffect(() => {
+    if (status?.enable_data_export === false) {
+      setTrend({ userId: user?.id, state: 'disabled', rows: [], period: null });
+      return undefined;
+    }
+    const controller = new AbortController();
+    const period = dailyUsageWindow(7);
+    // A background refresh should not blank the cards or replay their entrance.
+    setTrend((previous) => previous.userId === user?.id && previous.state === 'ready'
+      ? previous : { userId: user?.id, state: 'loading', rows: [], period });
+    const query = new URLSearchParams({ start_timestamp: String(period.start), end_timestamp: String(period.end) });
+    newApi.usageTrend(`?${query}`, controller.signal).then((rows) => {
+      // Validate before accepting the response so malformed data is an error, not a fake zero.
+      const chartData = aggregateDashboardUsage(rows, period);
+      if (!controller.signal.aborted) setTrend({ userId: user?.id, state: 'ready', rows, period, chartData });
+    }).catch(() => {
+      if (!controller.signal.aborted) setTrend({ userId: user?.id, state: 'error', rows: [], period });
+    });
+    return () => controller.abort();
+  }, [user?.id, status?.enable_data_export, trendRevision]);
 
-function Dashboard({ user, status, summary, announcements = [], announcementUnread = 0, onAnnouncement, onNavigate, onToast, referralCode, referralLoading, referralError, onReferralRetry, onReferralCopy, onReferralTransfer }) {
-  const quota = user?.quota;
-  const used = user?.used_quota;
-  const subscriptions = summary?.subscription?.subscriptions || summary?.subscription?.all_subscriptions || [];
-  const activeSubscription = Array.isArray(subscriptions) ? subscriptions.find((item) => (item.subscription || item).status === 'active') : null;
-  const activePlan = activeSubscription?.plan?.title || activeSubscription?.plan?.name || t("已开通");
-  const announcement = announcements[0];
-  const docsHref = resolveDocsHref(status?.docs_link);
-  const externalDocs = isExternalDocsHref(docsHref);
-  return <div className="page-stack">
-    <section className="dashboard-top">
-      <div className="panel balance-panel">
-        <SectionTitle title={t("账户额度")} detail={t('美元额度（USD）')} />
-        <div className="balance-grid">
-          <div className="balance-tile warm"><Metric icon={WalletCards} label={t("剩余额度")} value={formatUsdQuota(quota, status)} /></div>
-          <div className="balance-tile mint"><Metric icon={Activity} label={t("累计消耗")} value={formatUsdQuota(used, status)} note={t('账户历史累计')} tone="green" /></div>
+  useEffect(() => {
+    const controller = new AbortController();
+    const period = todayUsageWindow();
+    setTokenSummary((previous) => ({
+      userId: user?.id,
+      state: previous.userId === user?.id && previous.data ? 'refreshing' : 'loading',
+      data: previous.userId === user?.id ? previous.data : null,
+    }));
+    const query = new URLSearchParams({ start_timestamp: String(period.start), end_timestamp: String(period.end) });
+    newApi.usageTokenSummary(`?${query}`, controller.signal).then((data) => {
+      const fields = ['total_tokens', 'total_quota', 'total_input_tokens', 'total_output_tokens', 'total_cache_tokens', 'today_input_tokens', 'today_output_tokens', 'today_cache_tokens'];
+      if (!data || fields.some((field) => !Number.isFinite(Number(data[field])) || Number(data[field]) < 0)) throw new Error('Invalid token summary');
+      if (!controller.signal.aborted) setTokenSummary({ userId: user?.id, state: 'ready', data });
+    }).catch(() => {
+      if (!controller.signal.aborted) setTokenSummary((previous) => ({
+        userId: user?.id,
+        state: 'error',
+        data: previous.userId === user?.id ? previous.data : null,
+      }));
+    });
+    return () => controller.abort();
+  }, [user?.id, tokenSummaryRevision]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') setTokenSummaryRevision((value) => value + 1);
+    }, 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (status?.enable_data_export === false) return undefined;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') setTrendRevision((value) => value + 1);
+    }, 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [status?.enable_data_export]);
+
+  return <div className="page-stack dashboard-content">
+    <DashboardMetrics user={user} status={status} giftWallet={giftWallet} promotion={promotion} onNavigate={onNavigate} points={chartData?.daily} hourly={chartData?.hourly} pointsState={trendState} tokenSummary={tokenSummary.userId === user?.id ? tokenSummary : { state: 'loading', data: null }} />
+    <section className="dashboard-main-grid">
+      <article className="panel dashboard-connect-panel">
+        <div className="dashboard-section-heading"><div><h2>{t('快速接入')}</h2></div><button type="button" className="button outline small dashboard-key-manage" onClick={() => onNavigate('keys')}><KeyRound size={16} />{t('管理 API 密钥')}</button></div>
+        <div className="dashboard-endpoint-block"><span>{t('API 接入地址')}</span><div><code title={endpoint}>{endpoint}</code><CopyIconButton label={t('复制 API 接入地址')} onClick={async () => { try { await copyText(endpoint); onToast(t('API 接入地址已复制')); } catch { onToast(t('复制失败，请手动复制')); } }}>{t('复制')}</CopyIconButton></div></div>
+        <div className="dashboard-example-block"><div className="dashboard-example-heading"><span><i />{t('示例请求')}</span><CopyIconButton label={t('复制代码')} onClick={copyExample}>{t('复制')}</CopyIconButton></div><pre><code>{exampleRequest}</code></pre></div>
+      </article>
+
+      <article className="panel dashboard-recent-panel">
+        <div className="dashboard-panel-heading"><h2>{t('最近消费记录')}</h2><button className="dashboard-view-all" onClick={() => onNavigate('usage')}>{t('全部日志')}<span aria-hidden="true">↗</span></button></div>
+        <div className="dashboard-recent-list" aria-busy={!summary}>
+          {!summary ? <div className="dashboard-recent-state"><span className="dashboard-loading-dot" />{t('正在读取调用记录…')}</div>
+            : summary.recentError ? <div className="dashboard-recent-state is-error"><CircleHelp size={17} />{t('调用记录暂时无法加载')}</div>
+              : recent.length === 0 ? <div className="dashboard-recent-state"><Clock3 size={18} />{t('当前没有调用记录')}</div>
+                : recent.slice(0, 5).map((row, index) => {
+                  const tokens = logUsage(row);
+                  const modelName = row.model_name || row.model || '';
+                  const model = modelDirectory.get(String(modelName).toLocaleLowerCase());
+                  const providerName = model?.vendor || row.vendor || row.provider || '';
+                  const providerIcon = model?.vendorIcon || row.vendor_icon || row.vendorIcon || row.provider_icon || row.icon || '';
+                  return <div className="dashboard-recent-row" key={row.id ?? `${row.created_at}-${row.model_name}-${index}`}>
+                    <span className="dashboard-recent-mark" aria-hidden="true">{providerIcon || providerName ? <VendorIcon name={providerIcon} fallback={providerName.trim().slice(0, 1) || '·'} size={22} /> : <Sparkles size={15} />}</span>
+                    <div className="dashboard-recent-copy"><strong title={modelName}>{modelName || '—'}</strong><span><i />{dashboardLogTime(row.created_at)}<b>·</b>{formatLogDuration(row.use_time)}<b>·</b>{formatNumber((tokens.input || 0) + (tokens.output || 0))} Token</span></div>
+                    <strong className="dashboard-recent-cost">{formatUsdQuota(row.quota, status)}</strong>
+                  </div>;
+                })}
         </div>
-      </div>
-      <div className="panel compact-panel">
-        <SectionTitle title={t("当前订阅")} />
-        <div className="dashboard-card-value"><span className="metric-icon green"><CreditCard size={16} /></span><div><strong>{activeSubscription ? activePlan : t("暂无订阅")}</strong><small>{activeSubscription ? t("已开通") : t("查看可购买套餐")}</small></div></div>
-        <button className="button primary full" onClick={() => onNavigate('plans')}><FileText size={17} />{t("查看订阅方案")}</button>
-      </div>
-      <div className="panel compact-panel">
-        <SectionTitle title={t("账户状态")} />
-        <div className="dashboard-card-value"><span className="metric-icon green"><CheckCircle2 size={16} /></span><div><strong>{user?.status === 1 ? t("正常") : user?.status == null ? '—' : t("受限")}</strong></div></div>
-        <button className="button outline full" onClick={() => onNavigate('redeem')}><Ticket size={16} />{t("兑换额度码")}</button>
-      </div>
+      </article>
     </section>
 
-    <section className="dashboard-mid">
-      <div className="panel info-panel"><SectionTitle title={t("使用指南")} action={<span className="subtle-label"><CircleHelp size={15} />{t("快速开始")}</span>} />
-        <div className="notice warm-notice"><div className="notice-icon"><Zap size={17} /></div><div className="guide-copy"><strong>{t("连接你的工具")}</strong><p>{t("创建 API 密钥，在客户端设置接口地址和模型名称。")}</p><div className="guide-actions"><button className="button primary small" onClick={() => onNavigate('keys')}><KeyRound size={15} />{t("管理 API 密钥")}</button><a className="button outline small" href={docsHref} target={externalDocs ? '_blank' : undefined} rel={externalDocs ? 'noopener noreferrer' : undefined}><FileText size={15} />{t("查看接入文档")}</a></div></div></div>
-      </div>
-      <div className="panel info-panel"><SectionTitle title={t("系统公告")} action={<span className="subtle-label"><Megaphone size={15} />{t("服务通知")}</span>} />
-        <div className="notice yellow-notice"><div className="notice-icon"><Bell size={17} /></div><div className="announcement-card-copy"><strong>{announcement?.title || t("系统公告")}</strong>{announcement ? <><AnnouncementContent className="announcement-preview" content={announcement.content} /><button className="text-button" onClick={onAnnouncement}>{t('查看公告')}{announcementUnread > 0 && <span className="announcement-card-unread" aria-label={t('{count} 条未读', { count: announcementUnread })}>{announcementUnread}</span>}</button></> : <p>{t("当前暂无公告")}</p>}</div></div>
-      </div>
+    <section className="dashboard-analytics-grid">
+      <DashboardModelCharts rows={trendRows} window={trendPeriod} state={trendState} status={status} onRetry={() => setTrendRevision((value) => value + 1)} />
     </section>
-
-    <ReferralCard user={user} status={status} code={referralCode} loading={referralLoading} error={referralError} onRetry={onReferralRetry} onCopy={onReferralCopy} onTransfer={onReferralTransfer} />
   </div>;
 }
 
@@ -910,126 +1119,65 @@ function logDate(value) {
   return timestamp > 0 ? new Date(timestamp * 1000).toLocaleString(getLocale()) : '—';
 }
 
-function Bills({ rows, page, total, loading, onPage }) {
+function ReceiptBrand({ status }) {
+  const logo = status?.logo || status?.logo_url || status?.system_logo;
+  const name = status?.system_name || t('模型工作台');
+  const [failedLogo, setFailedLogo] = useState(null);
+  return <div className="bill-preview-brand">
+    {logo && failedLogo !== logo
+      ? <img src={logo} alt={name} onError={() => setFailedLogo(logo)} />
+      : <strong>{name}</strong>}
+    <span>{t('账户充值记录')}</span>
+  </div>;
+}
+
+function Bills({ rows, page, total, loading, onPage, user, status }) {
+  const [previewId, setPreviewId] = useState(null);
+  const previewRef = useRef(null);
   const pageCount = Math.max(1, Math.ceil(total / 20));
+  const selectedRow = rows.find((row, index) => String(row.id ?? `${row.created_at}-${index}`) === previewId) || null;
+  const previewOther = selectedRow ? readLogOther(selectedRow) : {};
+  const previewPart = previewOther.content_parts?.[0] || {};
+  const previewParams = previewPart.params || {};
+  const previewQuota = previewParams.quota ?? selectedRow?.quota;
+  const previewAmount = formatLoggedAmount(previewParams.amount, { payment: true });
+  const previewProvider = previewParams.provider || previewParams.method || previewOther.callback_payment_method || previewOther.payment_method || '';
+  const previewReference = previewParams.order || previewParams.trade_no || previewParams.id || selectedRow?.id || '—';
+
+  useEffect(() => {
+    if (previewId) previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [previewId]);
+
   return <div className="page-stack">
     <section className="panel table-panel usage-table-panel">
-      <SectionTitle title={t("账单明细")} detail={t("共 {v0} 条兑换、充值与订阅记录", { v0: total.toLocaleString(getLocale()) })} />
-      <div className="table-wrap"><table><thead><tr><th>{t("类型")}</th><th>{t("时间")}</th><th>{t("说明")}</th></tr></thead><tbody>
+      <div className="table-wrap billing-table-wrap" tabIndex={0} role="region" aria-label={t("账单明细")}><table aria-label={t("账单明细")}><thead><tr><th>{t("类型")}</th><th>{t("时间")}</th><th>{t("说明")}</th><th>{t("操作")}</th></tr></thead><tbody>
         {rows.map((row, index) => <tr key={row.id ?? `${row.created_at}-${index}`}>
           <td><span className="status-pill success">{billingCategory(row)}</span></td>
           <td>{logDate(row.created_at)}</td>
-          <td>{billingDescription(row)}{readLogOther(row).content_parts?.[0]?.params?.order && <a className="button outline small" style={{ marginLeft: 12 }} href={`/console/plans?order=${encodeURIComponent(readLogOther(row).content_parts[0].params.order)}`}>{t('查看订单')}</a>}</td>
+          <td>{billingDescription(row)}</td>
+          <td className="billing-actions"><button type="button" className="button outline small" aria-expanded={previewId === String(row.id ?? `${row.created_at}-${index}`)} onClick={() => setPreviewId((current) => current === String(row.id ?? `${row.created_at}-${index}`) ? null : String(row.id ?? `${row.created_at}-${index}`))}>{t(previewId === String(row.id ?? `${row.created_at}-${index}`) ? '收起预览' : '预览账单')}</button>{readLogOther(row).content_parts?.[0]?.params?.order && <a className="button outline small" href={`/console/plans?order=${encodeURIComponent(readLogOther(row).content_parts[0].params.order)}`}>{t('查看订单')}</a>}</td>
         </tr>)}
       </tbody></table></div>
       {loading && <div className="table-empty">{t("正在读取账单…")}</div>}
       {!loading && !rows.length && <div className="table-empty">{t("暂无账单记录")}</div>}
-      {total > 0 && <div className="usage-pagination"><span>{t("第 {page} / {pages} 页", { page, pages: pageCount })}</span><button className="button outline small" onClick={() => onPage(Math.max(1, page - 1))} disabled={page <= 1 || loading}>{t("上一页")}</button><button className="button outline small" onClick={() => onPage(Math.min(pageCount, page + 1))} disabled={page >= pageCount || loading}>{t("下一页")}</button></div>}
+      {selectedRow && <section ref={previewRef} className="bill-preview-sheet" aria-label={t('账单预览')}>
+        <header className="bill-preview-header"><ReceiptBrand key={status?.logo || status?.logo_url || status?.system_logo} status={status} /><div className="bill-preview-title"><h2>{t('充值付款凭证')}</h2><span>{t('已入账')}</span></div></header>
+        <p className="bill-preview-caption">{t('预览 · 记录已由后台确认')}</p>
+        <div className="bill-preview-parties"><div><span>{t('出具方')}</span><strong>{status?.system_name || t('模型工作台')}</strong><p>{t('在线服务额度充值')}</p></div><div><span>{t('账单接收方')}</span><strong>{user?.username || user?.email || '—'}</strong><p>{user?.email || '—'}</p><small>{t('出具日期')} · {logDate(selectedRow.created_at)}</small><small>{t('关联编号')} · {previewReference}</small></div></div>
+        <div className="bill-preview-items"><div className="bill-preview-item-head"><span>{t('项目')}</span><span>{t('金额')}</span></div><div className="bill-preview-item"><div><strong>{t(billingCategory(selectedRow))}</strong><span>{t('到账额度')} · {previewQuota == null ? '—' : formatQuotaDisplay(previewQuota, status)}{previewProvider && ` · ${previewProvider}`}</span></div><strong>{previewAmount}</strong></div></div>
+        <div className="bill-preview-total"><span>{t('合计')}</span><strong>{previewAmount}</strong></div>
+        <footer className="bill-preview-footer">{t('本凭证用于核对已支付的充值记录，不是税务发票，也无需再次付款。')}</footer>
+      </section>}
+      {total > 0 && <div className="usage-pagination"><span>{t("共 {v0} 条记录", { v0: total.toLocaleString(getLocale()) })}{pageCount > 1 && <> · {t("第 {page} / {pages} 页", { page, pages: pageCount })}</>}</span>{pageCount > 1 && <><button className="button outline small" onClick={() => onPage(Math.max(1, page - 1))} disabled={page <= 1 || loading}>{t("上一页")}</button><button className="button outline small" onClick={() => onPage(Math.min(pageCount, page + 1))} disabled={page >= pageCount || loading}>{t("下一页")}</button></>}</div>}
     </section>
   </div>;
 }
 
 function Redeem({ value, enabled, onChange, onSubmit }) {
-  return <div className="narrow-stack"><section className="panel form-panel"><label className="field-label" htmlFor="redeem-code">{t("兑换码")}</label><div className="input-with-icon"><input id="redeem-code" value={value} disabled={!enabled} onChange={(event) => onChange(event.target.value)} placeholder={t("请输入兑换码")} autoCapitalize="off" autoCorrect="off" spellCheck="false" /><Ticket size={18} /></div><p className="field-hint">{enabled ? t("兑换码由管理员提供。") : t("当前实例未启用兑换功能。")}</p><button className="button primary full redeem-submit" onClick={onSubmit} disabled={!enabled}>{t("立即兑换")}</button></section>
-    <section className="panel instructions"><h2>{t("使用说明")}</h2>{[t("输入你获得的兑换码"), t("确认订阅内容与有效期"), t("兑换成功后，额度将自动加入账户"), t("在仪表盘查看订阅和用量")].map((text, index) => <div className="instruction-row" key={text}><span>{index + 1}</span><p>{text}</p></div>)}<div className="notice yellow-notice compact-notice"><CircleHelp size={17} /><p>{t("兑换前请确认当前登录的是需要激活的账户。")}</p></div></section></div>;
-}
-
-function UsageLegacy({ data, rows, onToast }) {
-  const stats = data && typeof data === 'object' ? data : {};
-  const points = (Array.isArray(data) ? data : data?.items || data?.data || data?.points || []).map((point) => Number(point.quota ?? point.value ?? point.count ?? 0));
-  const max = Math.max(1, ...points);
-  const labels = (row) => [row.model_name || row.model || '—', row.created_at || row.created_time || '—', `${row.prompt_tokens ?? 0} / ${row.completion_tokens ?? 0}`, summaryValueFor(row.quota), row.code === 0 || row.status === 'success' ? '成功' : row.status || '—'];
-  return <div className="page-stack"><div className="usage-summary"><div className="panel"><Metric icon={WalletCards} label="周期消耗" value={summaryValueFor(stats.quota ?? stats.total_quota ?? stats.today_quota)} /></div><div className="panel"><Metric icon={Zap} label="请求数量" value={summaryValueFor(stats.request_count ?? stats.count ?? stats.total)} note="当前统计周期" tone="green" /></div><div className="panel"><Metric icon={Gauge} label="输入 Tokens" value={summaryValueFor(stats.prompt_tokens ?? stats.prompt_token)} note="来自使用统计接口" tone="blue" /></div></div>
-    <section className="panel chart-panel"><SectionTitle title="调用趋势" detail="当前账户的额度统计" action={<div className="segmented"><button className="selected">24 小时</button></div>} /><div className="chart"><div className="chart-y"><span>MAX</span><span>75%</span><span>50%</span><span>25%</span><span>0</span></div><div className="chart-plot"><div className="grid-lines"><i /><i /><i /><i /><i /></div>{points.length ? <div className="bar-row">{points.map((value, index) => <div key={index} className="chart-bar" style={{ height: `${Math.max(2, value / max * 100)}%` }} />)}</div> : <div className="chart-empty">该统计周期没有可绘制的数据</div>}<div className="chart-x"><span>周期起点</span><span>统计窗口</span><span>当前</span></div></div></div></section>
-    <section className="panel table-panel"><SectionTitle title="最近调用" detail="最近的模型请求记录" action={<button className="button outline small" onClick={() => onToast('请在日志页面导出完整记录')}><FileText size={15} />导出指引</button>} /><div className="table-wrap"><table><thead><tr><th>模型</th><th>时间</th><th>输入 / 输出 Tokens</th><th>额度</th><th>状态</th></tr></thead><tbody>{rows.map((row, index) => <tr key={row.id ?? index}>{labels(row).map((cell, cellIndex) => <td key={cellIndex}>{cellIndex === 0 ? <strong className="mono">{cell}</strong> : cellIndex === 4 ? <span className={`status-pill ${cell === '成功' ? 'success' : 'muted'}`}>{cell}</span> : cell}</td>)}</tr>)}</tbody></table></div>{!rows.length && <div className="table-empty">当前没有调用记录</div>}</section></div>;
-}
-
-function Usage({ data, totalConsumed, status: siteStatus, rows, range, onRange, filters, models, groups, onApplyFilters, page, total, loading, onPage, onExport, exportBusy }) {
-  const stats = data && typeof data === 'object' ? data : {};
-  const pageCount = Math.max(1, Math.ceil(total / 20));
-  return <div className="page-stack">
-    <div className="usage-summary">
-      <div className="panel"><Metric icon={WalletCards} label={t('成功调用消耗（USD）')} note={t('账户累计，不受下方筛选影响')} value={formatUsdQuota(totalConsumed, siteStatus)} /></div>
-      <div className="panel"><Metric icon={Zap} label={t('总请求数')} value={summaryValueFor(stats.request_count)} note={t('当前筛选范围')} tone="green" /></div>
-      <div className="panel"><Metric icon={Gauge} label={t('平均耗时')} value={Number(stats.request_count) > 0 ? formatLogDuration(stats.average_duration) : '—'} note={t('当前筛选范围')} tone="blue" /></div>
-    </div>
-    <UsageTrend status={siteStatus} />
-    <section className="panel table-panel usage-table-panel">
-      <SectionTitle title={t("调用记录")} detail={t("共 {v0} 条记录", { v0: total.toLocaleString(getLocale()) })} action={<div className="usage-controls"><div className="segmented" aria-label={t("统计周期")}>{[['24h', t("24 小时")], ['7d', t("7 天")], ['30d', t("30 天")]].map(([value, label]) => <button key={value} className={range === value ? 'selected' : ''} onClick={() => onRange(value)}>{label}</button>)}</div><button className="button outline small" onClick={onExport} disabled={exportBusy}><Download size={15} />{exportBusy ? t("正在导出") : t("导出")}</button></div>} />
-      <UsageFilters filters={filters} range={range} models={models} groups={groups} onApply={onApplyFilters} />
-      <div className="table-wrap usage-detail-wrap" tabIndex={0} role="region" aria-label={t("调用记录，可横向滚动")}><table className="usage-detail-table"><thead><tr>{usageTableColumns.map((label, index) => <th key={label} scope="col" className={index >= 3 && index <= 7 ? 'numeric' : ''} title={label === '消耗额度（USD）' ? t('本次调用已结算的美元额度，包含分组倍率及缓存计费') : label === '输入 / 输出 Token' ? t('输入包含上下文及缓存用量，输出为模型生成量') : label === '首字 / 耗时' ? t('首字为流式首次响应时间，耗时为请求总时长；未记录显示 —') : undefined}>{t(label)}</th>)}</tr></thead><tbody>{rows.map((row, index) => {
-        const usage = logUsage(row);
-        const timing = logTiming(row);
-        const failed = Number(row.type) === 5;
-        const groupLabel = usageGroupLabel(row.group, groups);
-        return <tr key={row.id ?? `${row.created_at}-${index}`}>
-          <td className="usage-time">{logDate(row.created_at)}</td>
-          <td><strong className="mono usage-model" title={row.model_name}>{row.model_name || '—'}</strong></td>
-          <td><span className="soft-tag usage-group" title={groupLabel !== row.group ? row.group : undefined}>{groupLabel}</span></td>
-          <td className="numeric"><span className="usage-pair" aria-label={t('输入 {input}，输出 {output}', { input: formatNumber(usage.input), output: formatNumber(usage.output) })}><span title={t('输入 Token')}>{formatNumber(usage.input)}</span><span className="usage-pair-divider" aria-hidden="true">/</span><span title={t('输出 Token')}>{formatNumber(usage.output)}</span></span></td>
-          <td className="numeric">{usage.cacheWrite == null ? '—' : summaryValueFor(usage.cacheWrite)}</td>
-          <td className="numeric">{usage.cacheRead == null ? '—' : summaryValueFor(usage.cacheRead)}</td>
-          <td className="numeric usage-cost" title={t(usage.source)}>{formatUsdQuota(usage.quota, siteStatus)}</td>
-          <td className="numeric usage-duration"><span className="usage-pair" aria-label={t('首字 {first}，耗时 {total}', { first: timing.firstToken, total: timing.total })}><span className={timing.firstToken === '—' ? 'usage-timing-missing' : 'usage-timing-value'} title={t('首字')}>{timing.firstToken}</span><span className="usage-pair-divider" aria-hidden="true">/</span><span className={timing.total === '—' ? 'usage-timing-missing' : 'usage-timing-value'} title={t('耗时')}>{timing.total}</span></span></td>
-          <td><span className={`status-pill ${failed ? 'failure' : 'success'}`}>{failed ? t("失败") : t("成功")}</span></td>
-        </tr>;
-      })}</tbody></table></div>
-      {loading && <div className="table-empty">{t("正在读取调用记录…")}</div>}
-      {!loading && !rows.length && <div className="table-empty">{t("当前周期没有调用记录")}</div>}
-      <div className="usage-pagination"><span>{t("第 {page} / {pages} 页", { page, pages: pageCount })}</span><button className="button outline small" onClick={() => onPage(Math.max(1, page - 1))} disabled={page <= 1 || loading}>{t("上一页")}</button><button className="button outline small" onClick={() => onPage(Math.min(pageCount, page + 1))} disabled={page >= pageCount || loading}>{t("下一页")}</button></div>
-    </section>
-  </div>;
-}
-
-function KeysLegacy({ keys, search, onSearch, onCreate, onToggle, onDelete, onToast }) {
-  const visibleKeys = keys.filter((key) => `${key.name} ${key.group} ${key.status}`.toLowerCase().includes(search.toLowerCase()));
-  const endpoint = `${apiBaseLabel().replace(/\/$/, '')}/v1`;
-  return <div className="page-stack"><div className="endpoint-strip"><strong>API 端点</strong><div className="endpoint-chip"><span className="endpoint-dot" /><small>OpenAI 兼容</small><code>{endpoint}</code><button className="icon-button tiny" onClick={() => { navigator.clipboard?.writeText(endpoint); onToast('API 端点已复制'); }} aria-label="复制 API 端点"><Copy size={14} /></button></div></div>
-    <section className="panel table-panel key-list"><SectionTitle title="你的 API 密钥" detail="用密钥连接支持的模型客户端" action={<label className="filter-control"><Search size={16} /><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="搜索密钥" /></label>} /><div className="key-items">{visibleKeys.map((key) => <article className="key-row" key={key.id}><div className="key-main"><div className="key-title"><h3>{key.name}</h3><span className={`status-pill ${key.status === '启用中' ? 'success' : 'muted'}`}>{t(key.status)}</span><span className="soft-tag">{key.raw?.group || t('默认分组')}</span></div><div className="key-meta"><span>最近使用：{formatTokenAccessTime(key.raw?.accessed_time)}</span><span>近 30 天消费：<strong>{key.used}</strong></span></div><code className="key-preview">{key.prefix}••••••••••••{key.suffix}</code><button className="icon-button inline-icon" aria-label="查看密钥" onClick={() => onToast('为保护密钥，完整值仅在创建时展示')}><Eye size={16} /></button><button className="icon-button inline-icon" aria-label="复制密钥" onClick={() => onToast('完整密钥仅在创建时展示，无法复制已隐藏的值')}><Copy size={15} /></button></div><div className="key-actions"><button className="button outline small" onClick={() => onToast('客户端配置指引已打开')}><Settings2 size={15} />配置</button><button className={`button small ${key.status === '启用中' ? 'warning' : 'outline'}`} onClick={() => onToggle(key.id)}>{key.status === '启用中' ? '停用' : '启用'}</button><button className="button danger small" onClick={() => onDelete(key.id)}><Trash2 size={15} />删除</button></div></article>)}</div>{visibleKeys.length === 0 && <div className="empty-state"><KeyRound size={28} /><strong>{keys.length ? '没有匹配的密钥' : '还没有 API 密钥'}</strong><p>{keys.length ? '试试其他名称或模型分组。' : '创建一个密钥，用你喜欢的客户端开始调用模型。'}</p>{keys.length === 0 && <button className="button primary" onClick={onCreate}><Plus size={16} />创建密钥</button>}</div>}</section>
-    <section className="panel key-tip"><ShieldCheck size={19} /><div><strong>保护你的密钥</strong><p>不要在公开代码仓库、前端网页或截图中暴露密钥。发现异常调用时，请立即停用并重新创建。</p></div></section></div>;
-}
-
-function KeySecret({ secret, loading, onReveal, onCopy }) {
-  const [revealedSecret, setRevealedSecret] = useState('');
-  const visible = Boolean(secret) && revealedSecret === secret;
-  return <div className="key-secret-row">
-    <code className="key-preview">{secret ? visible ? secret : maskedTokenKey(secret) : t(loading ? '读取中' : '密钥读取失败')}</code>
-    {!loading && !secret && <button className="text-button" onClick={onReveal}>{t('重试')}</button>}
-    <button type="button" className="icon-button inline-icon" aria-label={t(visible ? '隐藏密钥' : '显示密钥')} title={t(visible ? '隐藏密钥' : '显示密钥')} aria-pressed={visible} onClick={() => setRevealedSecret(visible ? '' : secret)} disabled={loading || !secret}>{visible ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-    <button type="button" className="icon-button inline-icon" aria-label={t("复制完整密钥")} title={t("复制完整密钥")} onClick={onCopy} disabled={loading}><Copy size={15} /></button>
-  </div>;
-}
-
-function Keys({ keys, search, onSearch, page, total, loading, onPage, onConfigure, onReveal, onCopy, onToggle, onDelete, onToast, catalog, status, catalogLoading }) {
-  const [ccSwitchKey, setCCSwitchKey] = useState(null);
-  const visibleKeys = keys;
-  const pageCount = Math.max(1, Math.ceil(total / 20));
-  return <div className="page-stack">
-    <ApiEndpoint onToast={onToast} />
-    <section className="panel table-panel key-list">
-      <SectionTitle title={t("你的 API 密钥")} detail={t("共 {v0} 个密钥", { v0: total.toLocaleString(getLocale()) })} action={<label className="filter-control"><Search size={16} /><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder={t("搜索密钥")} /></label>} />
-      <div className="key-items">{visibleKeys.map((key) => {
-        const canToggle = [1, 2, 3, 4].includes(Number(key.raw?.status));
-        return <article className="key-row" key={key.id}>
-          <div className="key-main"><div className="key-title"><h3>{key.name}</h3><span className={`status-pill ${key.status === '启用中' ? 'success' : 'muted'}`}>{t(key.status)}</span><span className="api-group-badge">{key.raw?.group || t('默认分组')}</span></div>
-            <div className="key-meta"><span>{t("最近使用：")}{formatTokenAccessTime(key.raw?.accessed_time)}</span><span>{t("累计消费：")}<strong>{summaryValueFor(key.used)}</strong></span></div>
-            <KeySecret secret={key.secret} loading={loading} onReveal={() => onReveal(key.id)} onCopy={() => onCopy(key.id)} />
-          </div>
-          <div className="key-actions"><button className="button outline small cc-switch-import" onClick={() => setCCSwitchKey(key)} disabled={loading || !key.secret}><Download size={15} />{t('导入 CC Switch')}</button><button className="button outline small" onClick={() => onConfigure(key)}><Settings2 size={15} />{t("配置")}</button><button className={`button small ${key.status === '启用中' ? 'warning' : 'outline'}`} onClick={() => onToggle(key.id)} disabled={!canToggle}>{key.status === '启用中' ? t("停用") : key.status === '已停用' ? t("启用") : t("需配置")}</button><button className="button danger small" onClick={() => onDelete(key.id)}><Trash2 size={15} />{t("删除")}</button></div>
-        </article>;
-      })}</div>
-      {loading && <div className="table-empty">{t("正在读取密钥…")}</div>}
-      {!loading && visibleKeys.length === 0 && <div className="empty-state"><KeyRound size={28} /><strong>{total ? t("没有匹配的密钥") : t("还没有 API 密钥")}</strong></div>}
-      {total > 20 && <div className="usage-pagination"><span>{t("第 {page} / {pages} 页", { page, pages: pageCount })}</span><button className="button outline small" onClick={() => onPage(Math.max(1, page - 1))} disabled={page <= 1 || loading}>{t("上一页")}</button><button className="button outline small" onClick={() => onPage(Math.min(pageCount, page + 1))} disabled={page >= pageCount || loading}>{t("下一页")}</button></div>}
-    </section>
-    <section className="panel key-tip"><ShieldCheck size={19} /><div><strong>{t("保护你的密钥")}</strong><p>{t("不要分享密钥。发现异常调用时，请立即停用并重新创建。")}</p></div></section>
-    {ccSwitchKey && <CCSwitchDialog token={ccSwitchKey} catalog={catalog} status={status} loading={catalogLoading} onClose={() => setCCSwitchKey(null)} />}
-  </div>;
-}
-
-function PlansLegacy({ plans: apiPlans, onToast, onNavigate, onBuy }) {
-  const plans = apiPlans.length ? apiPlans.map((item) => { const plan = item.plan || item; return { id: plan.id, name: plan.title || plan.name || '订阅套餐', price: plan.price_amount == null ? '—' : `${plan.currency || 'USD'} ${plan.price_amount}`, cadence: plan.duration_value ? `/ ${plan.duration_value} ${plan.duration_unit || ''}` : '', detail: plan.subtitle || '由当前实例提供的订阅计划', features: [`额度：${summaryValueFor(plan.total_amount ?? plan.quota ?? '—')}`, `周期：${plan.duration_value || '—'} ${plan.duration_unit || ''}`, plan.allow_balance_pay === false ? '不支持余额支付' : '支持余额支付'], icon: Sparkles, featured: plan.sort_order === 0 }; }) : [{ name: '当前暂无可购买套餐', price: '—', detail: '可用套餐会在发布后显示', features: ['额度与有效期清晰展示', '支持多种支付方式', '购买后自动同步到账户'], icon: CircleHelp }];
-  return <div className="page-stack"><section className="plan-grid">{plans.map((plan) => <article className={`panel plan-card ${plan.featured ? 'featured' : ''}`} key={plan.id || plan.name}>{plan.featured && <span className="plan-ribbon">推荐</span>}<div className="plan-icon"><plan.icon size={19} /></div><h2>{plan.name}</h2><p className="plan-detail">{plan.detail}</p><div className="plan-price">{plan.price}<small>{plan.cadence}</small></div><ul>{plan.features.map((feature) => <li key={feature}><Check size={15} />{feature}</li>)}</ul><button className={`button ${plan.featured ? 'primary' : 'outline'} full`} onClick={() => plan.id ? onBuy(plan.id) : onNavigate('dashboard')}>{plan.id ? '选择此套餐' : '返回额度概览'}</button></article>)}</section><section className="panel billing-note"><ShieldCheck size={19} /><p>支付由管理后台配置的余额或支付渠道处理；成功后订阅状态会从服务端刷新。</p></section></div>;
+  return <section className="panel redeem-inline-panel">
+    <header><span className="redeem-inline-icon"><Ticket size={17} /></span><div><h2>{t("兑换码")}</h2>{!enabled && <p>{t("当前实例未启用兑换功能。")}</p>}</div></header>
+    <div className="redeem-inline-form"><label className="sr-only" htmlFor="redeem-code">{t("兑换码")}</label><div className="input-with-icon"><input id="redeem-code" value={value} disabled={!enabled} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); onSubmit(); } }} placeholder={t("请输入兑换码")} autoCapitalize="off" autoCorrect="off" spellCheck="false" /><Ticket size={17} /></div><button className="button primary" onClick={onSubmit} disabled={!enabled || !value.trim()}>{t("立即兑换")}</button></div>
+  </section>;
 }
 
 function Plans({ plans: apiPlans, paymentInfo, onNavigate, onBuy }) {
@@ -1047,10 +1195,6 @@ function Plans({ plans: apiPlans, paymentInfo, onNavigate, onBuy }) {
       <button className={`button ${plan.sort_order === 0 ? 'primary' : 'outline'} full`} onClick={() => onBuy(plan.id)} disabled={!plan.paymentOptions.length}>{t("选择此套餐")}</button>
     </article>)}</section> : <section className="panel empty-state plans-empty"><CreditCard size={27} /><strong>{t("当前暂无可购买套餐")}</strong><p>{t("请稍后再查看可用方案。")}</p><button className="button outline" onClick={() => onNavigate('dashboard')}>{t("返回额度概览")}</button></section>}
   </div>;
-}
-
-function RouteLoading() {
-  return <div className="route-loading"><span className="brand-mark"><Zap size={17} fill="currentColor" /></span><strong>{t("正在恢复工作区")}</strong><small>{t("正在检查登录状态…")}</small></div>;
 }
 
 export default App;

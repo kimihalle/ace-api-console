@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { usageFilterQuery } from './usage-filters.js';
 import { usageLogQuery } from './usage-format.js';
 
-test('model and status filters use the same server query for rows and exports', () => {
-  const filters = { model: '  gpt-test/model + v2  ', group: '  vip  ', status: 'failed' };
+test('request, token, model, group and status filters use the same server query for rows and exports', () => {
+  const filters = { requestId: '  req-123  ', tokenName: '  main key  ', model: '  gpt-test/model + v2  ', group: '  vip  ', status: 'failed' };
   const params = usageFilterQuery('7d', filters, new Date(2026, 9, 23, 12));
+  assert.equal(params.get('request_id'), 'req-123');
+  assert.equal(params.get('token_name'), 'main key');
   assert.equal(params.get('model_name'), 'gpt-test/model + v2');
   assert.equal(params.get('group'), 'vip');
   assert.equal(params.get('type'), '5');
@@ -13,6 +15,8 @@ test('model and status filters use the same server query for rows and exports', 
   assert.equal(usageLogQuery(params).get('usage_only'), 'true');
   assert.equal(usageLogQuery(params).get('model_name'), params.get('model_name'));
   assert.equal(usageLogQuery(params).get('group'), 'vip');
+  assert.equal(usageLogQuery(params).get('request_id'), 'req-123');
+  assert.equal(usageLogQuery(params).get('token_name'), 'main key');
   assert.equal(usageFilterQuery('24h', { status: 'success' }).get('type'), '2');
   assert.equal(usageFilterQuery('24h', { status: 'all' }).has('type'), false);
 });

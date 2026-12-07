@@ -28,19 +28,20 @@ test('branding cache only persists public branding, tolerates broken storage, an
   const { cacheSiteBranding, readCachedBranding } = await import('./site-branding.js');
   const values = new Map();
   const storage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) };
-  cacheSiteBranding({ system_name: '25code', logo: '/wide.svg', favicon: '/tab.svg', register_enabled: true, access_token: 'never-cache' }, storage);
-  assert.deepEqual(readCachedBranding(storage), { system_name: '25code', logo: '/wide.svg', favicon: '/tab.svg' });
+  cacheSiteBranding({ system_name: '25code', logo: '/wide.svg', compact_logo: '/icon.png', favicon: '/tab.svg', register_enabled: true, access_token: 'never-cache' }, storage);
+  assert.deepEqual(readCachedBranding(storage), { system_name: '25code', logo: '/wide.svg', compact_logo: '/icon.png', favicon: '/tab.svg' });
   cacheSiteBranding({ system_name: 'ACE', logo: '', favicon: '' }, storage);
-  assert.deepEqual(readCachedBranding(storage), { system_name: 'ACE', logo: '', favicon: '' });
+  assert.deepEqual(readCachedBranding(storage), { system_name: 'ACE', logo: '', compact_logo: '', favicon: '' });
   assert.equal(readCachedBranding({ getItem: () => '{broken' }), null);
   assert.equal(readCachedBranding({ getItem: () => '[]' }), null);
   assert.doesNotThrow(() => cacheSiteBranding({}, { setItem() { throw Error('disabled'); } }));
 });
 
 test('every console and account page title includes the configured website name', () => {
-  for (const page of ['dashboard', 'redeem', 'usage', 'bills', 'keys', 'models', 'pelican', 'plans']) {
+  for (const page of ['dashboard', 'redeem', 'usage', 'bills', 'keys', 'models', 'pelican', 'plans', 'profile', 'password']) {
     assert.ok(websiteTitle({ system_name: '25code' }, `/console/${page}`).endsWith(' - 25code'));
   }
+  assert.equal(websiteTitle({ system_name: '25code' }, '/console/profile/password'), '修改密码 - 25code');
   assert.equal(websiteTitle({ system_name: '25code' }, '/'), '25code');
   assert.equal(websiteTitle({ system_name: '25code' }, '/login'), '登录 - 25code');
   assert.equal(websiteTitle({ system_name: '25code' }, '/forgot-password'), '忘记密码 - 25code');

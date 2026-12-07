@@ -72,7 +72,11 @@ import {
   type AdminPermissionMatrix,
 } from '@/lib/admin-permissions'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
+import {
+  formatQuota,
+  parseQuotaFromDollars,
+  quotaUnitsToEditableAmount,
+} from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { accountPasswordSchema } from '@/lib/password-policy'
 import { ROLE } from '@/lib/roles'
@@ -116,6 +120,10 @@ export function UsersMutateDrawer({
   const currentUser = useAuthStore((s) => s.auth.user)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [quotaDialogOpen, setQuotaDialogOpen] = useState(false)
+  const [quotaBalanceType, setQuotaBalanceType] = useState<'quota' | 'gift'>(
+    'quota'
+  )
+  const [freshUser, setFreshUser] = useState<User | undefined>(currentRow)
   // Matrix as loaded from the server; an unchanged matrix is not resubmitted so
   // routine edits of an administrator do not require step-up verification.
   const loadedPermissions = useRef<AdminPermissionMatrix | undefined>(undefined)
@@ -145,18 +153,27 @@ export function UsersMutateDrawer({
   useEffect(() => {
     if (open && isUpdate && currentRow) {
       // For update, fetch fresh data
+      let cancelled = false
+      setFreshUser(currentRow)
       getUser(currentRow.id)
         .then((result) => {
-          if (result.success && result.data) {
+          if (!cancelled && result.success && result.data) {
+            setFreshUser(result.data)
             loadedPermissions.current = result.data.admin_permissions
             form.reset(transformUserToFormDefaults(result.data))
-          } else {
+          } else if (!cancelled) {
             handleServerError(result, t('Failed to load'))
           }
         })
-        .catch((error) => handleServerError(error, t('Failed to load')))
+        .catch((error) => {
+          if (!cancelled) handleServerError(error, t('Failed to load'))
+        })
+      return () => {
+        cancelled = true
+      }
     } else if (open && !isUpdate) {
       // For create, reset to defaults
+      setFreshUser(undefined)
       form.reset(USER_FORM_DEFAULT_VALUES)
     }
   }, [open, isUpdate, currentRow, form, t])
@@ -263,6 +280,7 @@ export function UsersMutateDrawer({
     try {
       const result = requireServerSuccess(await getUser(currentRow.id))
       if (result.success && result.data) {
+        setFreshUser(result.data)
         loadedPermissions.current = result.data.admin_permissions
         form.reset(transformUserToFormDefaults(result.data))
       }
@@ -463,7 +481,10 @@ export function UsersMutateDrawer({
                           <Button
                             type='button'
                             variant='outline'
-                            onClick={() => setQuotaDialogOpen(true)}
+                            onClick={() => {
+                              setQuotaBalanceType('quota')
+                              setQuotaDialogOpen(true)
+                            }}
                           >
                             <Pencil className='mr-1 h-4 w-4' />
                             {t('Adjust Quota')}
@@ -476,6 +497,45 @@ export function UsersMutateDrawer({
                       </FormItem>
                     )}
                   />
+
+                  <div className='space-y-2'>
+                    <Label>
+                      {t('Gift balance')} ({currencyLabel})
+                    </Label>
+                    <div className='flex gap-2'>
+                      <Input
+                        value={
+                          tokensOnly
+                            ? String(
+                                Math.round(
+                                  quotaUnitsToEditableAmount(
+                                    freshUser?.gift_quota_available ?? 0
+                                  )
+                                )
+                              )
+                            : quotaUnitsToEditableAmount(
+                                freshUser?.gift_quota_available ?? 0
+                              ).toFixed(6)
+                        }
+                        readOnly
+                        className='flex-1'
+                      />
+                      <Button
+                        type='button'
+                        variant='outline'
+                        onClick={() => {
+                          setQuotaBalanceType('gift')
+                          setQuotaDialogOpen(true)
+                        }}
+                      >
+                        <Pencil className='mr-1 h-4 w-4' />
+                        {t('Adjust Gift Balance')}
+                      </Button>
+                    </div>
+                    <p className='text-muted-foreground text-xs'>
+                      {formatQuota(freshUser?.gift_quota_available ?? 0)}
+                    </p>
+                  </div>
 
                   <FormField
                     control={form.control}
@@ -598,7 +658,14 @@ export function UsersMutateDrawer({
           open={quotaDialogOpen}
           onOpenChange={setQuotaDialogOpen}
           userId={currentRow.id}
-          currentQuota={parseQuotaFromDollars(currentQuotaRaw || 0)}
+          balanceType={quotaBalanceType}
+          groups={groups}
+          currentGroup={freshUser?.group ?? currentRow.group}
+          currentQuota={
+            quotaBalanceType === 'gift'
+              ? (freshUser?.gift_quota_available ?? 0)
+              : parseQuotaFromDollars(currentQuotaRaw || 0)
+          }
           onSuccess={refreshUserData}
         />
       )}

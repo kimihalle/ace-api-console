@@ -26,3 +26,4 @@ backups
 *.tgz
 *.log
 artifacts
+.ratio-chrome-temp

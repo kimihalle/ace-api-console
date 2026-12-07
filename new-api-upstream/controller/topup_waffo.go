@@ -209,6 +209,11 @@ func RequestWaffoPay(c *gin.Context) {
 		paymentError(c, common.NewMessage("Payment amount is too low"))
 		return
 	}
+	bonusQuota, err := topUpBonusQuotaForOrder(c, req.Amount)
+	if err != nil {
+		paymentError(c, err)
+		return
+	}
 
 	// 生成唯一订单号，paymentRequestId 与 merchantOrderId 保持一致，简化追踪
 	merchantOrderId := fmt.Sprintf("WAFFO-%d-%d-%s", id, time.Now().UnixMilli(), randstr.String(6))
@@ -224,6 +229,7 @@ func RequestWaffoPay(c *gin.Context) {
 	topUp := &model.TopUp{
 		DeliveryMode:     c.GetString("store_delivery_mode"),
 		CreditedQuota:    c.GetInt("store_quota"),
+		BonusQuota:       bonusQuota,
 		CheckoutAmount:   c.GetString("store_money"),
 		CheckoutCurrency: c.GetString("store_currency"),
 		UserId:           id,

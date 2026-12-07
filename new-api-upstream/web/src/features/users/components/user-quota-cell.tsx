@@ -85,3 +85,28 @@ export function UserQuotaCell(props: UserQuotaCellProps) {
     </QuotaDetailsPopover>
   )
 }
+
+type UserGiftQuotaCellProps = {
+  remaining: number
+}
+
+export function UserGiftQuotaCell(props: UserGiftQuotaCellProps) {
+  const { t } = useTranslation()
+  useSystemConfigStore((state) => state.config.currency)
+
+  const formattedRemaining = formatQuotaWithCurrency(props.remaining, {
+    showSymbol: false,
+  })
+
+  return (
+    <span
+      className={cn(
+        'text-sm tabular-nums',
+        props.remaining === 0 && 'text-muted-foreground'
+      )}
+      title={t('Gift balance')}
+    >
+      {formattedRemaining}
+    </span>
+  )
+}

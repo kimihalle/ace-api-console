@@ -1,8 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aggregateDailyUsage, buildUsageTrendChart, dailyUsageWindow, summarizeDailyUsage } from './usage-trend.js';
+import { aggregateDailyUsage, aggregateDashboardUsage, buildUsageTrendChart, dailyUsageWindow, todayUsageWindow, sparklineRuns, summarizeDailyUsage } from './usage-trend.js';
 import { formatUsdQuota } from './usage-format.js';
 import { newApi } from './newapi.js';
+
+test('metric cards use recent hourly observations but retain full calendar-day and week totals', () => {
+  const range = dailyUsageWindow(7, new Date(2026, 9, 23, 15, 15));
+  const end = Math.floor(range.end / 3600) * 3600;
+  const sample = (ago, count) => ({ created_at: end - ago * 3600, count, quota: count * 10, token_used: count * 100 });
+  const { daily, hourly } = aggregateDashboardUsage([
+    sample(0, 3), sample(24, 100), sample(3, 0), sample(0, 2), sample(1, 4), sample(-1, 999),
+  ], range);
+  assert.equal(daily.at(-1).count, 9);
+  assert.equal(daily.reduce((n, p) => n + p.count, 0), 109);
+  assert.deepEqual(hourly.map((p) => p.count), [0, undefined, 4, 5]);
+  assert.deepEqual(hourly.at(-1), { ts: end, count: 5, quota: 50, tokens: 500 });
+  assert.equal(hourly[1].ts, end - 2 * 3600);
+  assert.deepEqual(aggregateDashboardUsage([], range).hourly, []);
+  const full = aggregateDashboardUsage(Array.from({ length: 36 }, (_, i) => sample(i, 1)), range);
+  assert.equal(full.hourly.length, 24);
+  assert.equal(full.hourly[0].ts, end - 23 * 3600);
+});
+
+test('sparklines span the observed range with smooth paths, honest gaps, and isolated dots', () => {
+  const runs = (values) => sparklineRuns(values.map((count) => ({ count })), 'count');
+  assert.deepEqual(runs([]), []);
+  assert.deepEqual(runs([0]), [{ dot: { x: 80, y: 32 } }]);
+  assert.deepEqual(runs([1]), [{ dot: { x: 80, y: 5 } }]);
+  const split = runs([0, undefined, 4, 8, 0]);
+  assert.equal(split.length, 2);
+  assert.deepEqual(split[0].dot, { x: 3, y: 32 });
+  assert.match(split[1].line, /^M 80 18.5 C /);
+  assert.ok(split[1].line.endsWith('157 32'));
+  assert.ok(split[1].area.endsWith(' L 157 34 L 80 34 Z'));
+  assert.equal(runs([0, 0])[0].line, 'M 3 32 C 80 32, 80 32, 157 32');
+});
 
 test('daily range includes today and crosses month/year boundaries at local midnight', () => {
   const now = new Date(2026, 0, 3, 14, 25, 39);
@@ -13,6 +45,15 @@ test('daily range includes today and crosses month/year boundaries at local midn
   assert.equal(range.end, Math.floor(now.getTime() / 1000));
   assert.equal(dailyUsageWindow(30, now).dates.length, 30);
   assert.equal(now.getHours(), 14);
+});
+
+test('today token summary bounds use the current local calendar day, not the chart window', () => {
+  const now = new Date(2026, 0, 3, 14, 25, 39);
+  const range = todayUsageWindow(now);
+  const start = new Date(range.start * 1000);
+  assert.deepEqual([start.getFullYear(), start.getMonth(), start.getDate(), start.getHours(), start.getMinutes()], [2026, 0, 3, 0, 0]);
+  assert.equal(range.end, Math.floor(now.getTime() / 1000));
+  assert.equal(range.start, Math.floor(new Date(2026, 0, 3).getTime() / 1000));
 });
 
 test('all models in hourly aggregates contribute once, with missing days distinguished from recorded zero', () => {

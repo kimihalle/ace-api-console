@@ -1,4 +1,5 @@
-import { Check, Copy, Plus } from 'lucide-react';
+import CopyIconButton from './CopyIconButton.jsx';
+import { Check, Plus } from './icons.jsx';
 import Dialog from './Dialog.jsx';
 import ModelSelect from './ModelSelect.jsx';
 import { useLanguage } from '../lib/use-language.js';
@@ -9,7 +10,7 @@ export default function KeyDialog({ type, name, setName, keyLimit, setKeyLimit, 
   const isCreated = type === 'new-key-created';
   const isEdit = type === 'edit-key';
   return <Dialog className="key-dialog" title={t(isCreated ? '密钥已创建' : isEdit ? '配置 API 密钥' : '创建新的 API 密钥')} onClose={onClose}>
-    {isCreated ? <><label className="field-label">{t('API 密钥')}</label><div className="secret-field"><code>{createdKey}</code><button className="icon-button" aria-label={t('复制密钥')} onClick={async () => { try { await copyText(createdKey); onToast(t('密钥已复制')); } catch (error) { onToast(error.message); } }}><Copy size={16} /></button></div><div className="modal-actions"><button className="button primary" onClick={onClose}>{t('完成')}</button></div></>
+    {isCreated ? <><label className="field-label">{t('API 密钥')}</label><div className="secret-field"><code>{createdKey}</code><CopyIconButton label={t('复制密钥')} onClick={async () => { try { await copyText(createdKey); onToast(t('密钥已复制')); } catch (error) { onToast(error.message); } }} /></div><div className="modal-actions"><button className="button primary" onClick={onClose}>{t('完成')}</button></div></>
       : <form className="key-form" onSubmit={isEdit ? onUpdate : onCreate}>
         <div className="key-field key-field-wide"><label className="field-label" htmlFor="key-name">{t('密钥名称')}</label><input id="key-name" className="form-input" value={name} onChange={(event) => setName(event.target.value)} maxLength={50} placeholder={t('例如：个人开发环境')} required data-initial-focus /></div>
         <div className="key-field key-field-wide"><label className="field-label">{t('调用分组')}</label><ModelSelect value={keyGroup} onChange={onKeyGroup} options={keyGroupOptions} ariaLabel={t('调用分组')} placeholder={t('选择可用分组')} /></div>

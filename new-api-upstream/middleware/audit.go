@@ -95,7 +95,9 @@ var auditRouteActions = map[string]string{
 	"POST /api/subscription/admin/bind":     "subscription.bind",
 
 	// 日志
-	"POST /api/system-task/log-cleanup": "log.cleanup_start",
+	"POST /api/system-task/log-cleanup":   "log.cleanup_start",
+	"PUT /api/request-transcripts/config": "request_transcript.settings_update",
+	"DELETE /api/request-transcripts":     "request_transcript.cleanup",
 }
 
 // beginAdminAudit 在管理/root 写操作进入 handler 前包装 ResponseWriter，

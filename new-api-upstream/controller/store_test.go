@@ -68,7 +68,7 @@ func storeTestDatabase(t *testing.T) *gorm.DB {
 	var version string
 	require.NoError(t, db.Raw(query).Scan(&version).Error)
 	t.Logf("database=%s version=%s", dialect.Name(), version)
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Redemption{}, &model.Log{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Redemption{}, &model.Log{}, &model.PromotionSettings{}))
 	return db
 }
 
@@ -206,6 +206,9 @@ func TestStoreConcurrentAndFailedDelivery(t *testing.T) {
 func TestStoreCatalogOrdersAndOwnerAccess(t *testing.T) {
 	db := storeTestDatabase(t)
 	require.NoError(t, db.AutoMigrate(&model.TopUp{}))
+	oldQuotaPerUnit := common.QuotaPerUnit
+	common.QuotaPerUnit = 500_000
+	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
 	user := &model.User{Username: common.GetUUID(), AffCode: common.GetRandomString(8), Group: "default", Quota: 10}
 	require.NoError(t, db.Create(user).Error)
 	oldPayment := *operation_setting.GetPaymentSetting()
@@ -220,6 +223,7 @@ func TestStoreCatalogOrdersAndOwnerAccess(t *testing.T) {
 	operation_setting.GetPaymentSetting().ComplianceTermsVersion = operation_setting.CurrentComplianceTermsVersion
 	operation_setting.GetPaymentSetting().AmountOptions = []int{10}
 	operation_setting.GetPaymentSetting().AmountDiscount = map[int]float64{10: .8}
+	operation_setting.GetPaymentSetting().AmountBonus = map[int]float64{10: 2}
 	operation_setting.PayAddress, operation_setting.EpayId, operation_setting.EpayKey = "https://payments.example.test", "1", "fixture-only"
 	operation_setting.Price, operation_setting.PayMethods = 1, []map[string]string{{"type": "alipay", "name": "Alipay"}}
 	products := storeProducts("default")
@@ -227,6 +231,8 @@ func TestStoreCatalogOrdersAndOwnerAccess(t *testing.T) {
 	require.Len(t, products[0].Payments, 1)
 	quote := products[0].Payments[0]
 	assert.Equal(t, "8.00", quote.Money)
+	assert.Equal(t, 2*int(common.QuotaPerUnit), quote.BonusQuota)
+	assert.Equal(t, 12*int(common.QuotaPerUnit), quote.Quota)
 	router := gin.New()
 	router.Use(func(c *gin.Context) { id, _ := strconv.Atoi(c.GetHeader("X-Test-User")); c.Set("id", id) })
 	router.POST("/orders", CreateStoreOrder)
@@ -282,6 +288,14 @@ func TestStoreCatalogOrdersAndOwnerAccess(t *testing.T) {
 	operation_setting.GetPaymentSetting().StoreDeliveryMode = "balance" // Existing orders retain their delivery snapshot.
 	_, err := model.RechargeEpay(result.OrderID, "alipay", "")
 	require.NoError(t, err)
+	_, err = model.RechargeEpay(result.OrderID, "alipay", "")
+	require.NoError(t, err, "duplicate payment callback remains idempotent")
+	var settledOrder model.TopUp
+	require.NoError(t, db.Where("trade_no = ?", result.OrderID).First(&settledOrder).Error)
+	assert.Equal(t, quote.BonusQuota, settledOrder.BonusQuota)
+	var redemption model.Redemption
+	require.NoError(t, db.Where("id = ?", settledOrder.RedemptionId).First(&redemption).Error)
+	assert.Equal(t, quote.Quota, redemption.Quota, "redemption code snapshots base plus bonus once")
 	owner = request("GET", "/orders/"+result.OrderID, "", user.Id)
 	assert.Contains(t, owner.Body.String(), `"redemption":`)
 	assert.Equal(t, "no-store", owner.Header().Get("Cache-Control"))
@@ -293,6 +307,36 @@ func TestStoreCatalogOrdersAndOwnerAccess(t *testing.T) {
 	encoded, err := common.Marshal(listed)
 	require.NoError(t, err)
 	assert.NotContains(t, string(encoded), `"key":`, "plain codes never appear in list APIs")
+}
+
+func TestDirectTopUpBonusUsesOrderSnapshotExactlyOnce(t *testing.T) {
+	db := storeTestDatabase(t)
+	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.PromotionSettings{}))
+	oldQuotaPerUnit := common.QuotaPerUnit
+	common.QuotaPerUnit = 500_000
+	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
+
+	user := &model.User{Username: common.GetUUID(), AffCode: common.GetRandomString(8), Quota: 100}
+	require.NoError(t, db.Create(user).Error)
+	order := &model.TopUp{
+		UserId:          user.Id,
+		Amount:          10,
+		TradeNo:         common.GetUUID(),
+		PaymentMethod:   "alipay",
+		PaymentProvider: model.PaymentProviderEpay,
+		Status:          common.TopUpStatusPending,
+		BonusQuota:      250_000,
+	}
+	require.NoError(t, order.Insert())
+
+	_, err := model.RechargeEpay(order.TradeNo, "alipay", "")
+	require.NoError(t, err)
+	_, err = model.RechargeEpay(order.TradeNo, "alipay", "")
+	require.NoError(t, err)
+	require.NoError(t, db.First(user, user.Id).Error)
+	assert.Equal(t, 100+10*int(common.QuotaPerUnit)+250_000, user.Quota)
+	require.NoError(t, db.First(order, order.Id).Error)
+	assert.Equal(t, 250_000, order.BonusQuota)
 }
 
 func TestStoreEpayCheckoutProtectsSignedParameters(t *testing.T) {

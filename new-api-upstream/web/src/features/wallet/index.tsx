@@ -23,6 +23,8 @@ import { SectionPageLayout } from '@/components/layout'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
+import { getGiftQuotaSummary, getSelfPromotion } from '@/features/promotion/api'
+import type { GiftQuotaSummary, SelfPromotion } from '@/features/promotion/types'
 
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
@@ -32,6 +34,7 @@ import { TransferDialog } from './components/dialogs/transfer-dialog'
 import { RechargeFormCard } from './components/recharge-form-card'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
+import { PromotionRewardsCard } from './components/promotion-rewards-card'
 import { DEFAULT_DISCOUNT_RATE, PAYMENT_TYPES } from './constants'
 import {
   useTopupInfo,
@@ -62,6 +65,8 @@ interface WalletProps {
 export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
   const [user, setUser] = useState<UserWalletData | null>(null)
+  const [giftWallet, setGiftWallet] = useState<GiftQuotaSummary | null>(null)
+  const [promotion, setPromotion] = useState<SelfPromotion | null>(null)
   const [userLoading, setUserLoading] = useState(true)
   const [topupAmount, setTopupAmount] = useState(0)
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
@@ -116,6 +121,19 @@ export function Wallet(props: WalletProps) {
       const response = await getSelf()
       if (response.success && response.data) {
         setUser(response.data as UserWalletData)
+      }
+      const [giftResult, promotionResult] = await Promise.allSettled([
+        getGiftQuotaSummary(),
+        getSelfPromotion(),
+      ])
+      if (giftResult.status === 'fulfilled' && giftResult.value.success) {
+        setGiftWallet(giftResult.value.data)
+      }
+      if (
+        promotionResult.status === 'fulfilled' &&
+        promotionResult.value.success
+      ) {
+        setPromotion(promotionResult.value.data)
       }
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -288,7 +306,11 @@ export function Wallet(props: WalletProps) {
         <SectionPageLayout.Title>{t('Wallet')}</SectionPageLayout.Title>
         <SectionPageLayout.Content>
           <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5'>
-            <WalletStatsCard user={user} loading={userLoading} />
+            <WalletStatsCard
+              user={user}
+              giftWallet={giftWallet}
+              loading={userLoading}
+            />
 
             <div
               className={
@@ -339,15 +361,22 @@ export function Wallet(props: WalletProps) {
               />
             </div>
 
-            <AffiliateRewardsCard
-              user={user}
-              affiliateLink={affiliateLink}
-              onTransfer={() => setTransferDialogOpen(true)}
-              complianceConfirmed={
-                topupInfo?.payment_compliance_confirmed !== false
-              }
-              loading={affiliateLoading}
-            />
+            {promotion?.enabled ? (
+              <PromotionRewardsCard
+                promotion={promotion}
+                loading={userLoading}
+              />
+            ) : (
+              <AffiliateRewardsCard
+                user={user}
+                affiliateLink={affiliateLink}
+                onTransfer={() => setTransferDialogOpen(true)}
+                complianceConfirmed={
+                  topupInfo?.payment_compliance_confirmed !== false
+                }
+                loading={affiliateLoading}
+              />
+            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
@@ -363,6 +392,7 @@ export function Wallet(props: WalletProps) {
         processing={processing || waffoProcessing || pancakeProcessing}
         discountRate={getDiscountRate()}
         usdExchangeRate={effectiveUsdExchangeRate}
+        amountBonus={topupInfo?.amount_bonus?.[topupAmount] ?? 0}
       />
 
       <TransferDialog

@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import {
   SettingsForm,
   SettingsSwitchContent,
@@ -68,6 +69,7 @@ export function PelicanSettingsCard() {
   const form = useForm<PelicanConfig>({
     resolver: zodResolver(pelicanSchema),
     defaultValues: {
+      prompt: '',
       enabled: false,
       public_enabled: true,
       retention_days: 7,
@@ -195,6 +197,35 @@ export function PelicanSettingsCard() {
           />
           <FormField
             control={form.control}
+            name='prompt'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Sample prompt')}</FormLabel>
+                <FormControl>
+                  <Textarea {...field} rows={8} disabled={save.isPending} />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Save to use this prompt for future samples. Request a self-contained HTML document. Leave blank to restore the default.'
+                  )}
+                </FormDescription>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  disabled={
+                    save.isPending || field.value === query.data.default_prompt
+                  }
+                  onClick={() => field.onChange(query.data.default_prompt)}
+                >
+                  {t('Restore defaults')}
+                </Button>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
             name='targets'
             render={({ field }) => (
               <FormItem>
@@ -297,15 +328,9 @@ export function PelicanSettingsCard() {
               {t('Run current hour now')}
             </Button>
           </div>
-          <details className='text-muted-foreground text-sm'>
-            <summary className='cursor-pointer'>
-              {t('Fixed sample prompt')} · {query.data.prompt_version}
-            </summary>
-            <p className='mt-3 break-words'>{query.data.prompt}</p>
-            <p className='mt-2'>
-              {t('5-minute timeout · 8192 output tokens · 20 pairs maximum')}
-            </p>
-          </details>
+          <p className='text-muted-foreground text-sm'>
+            {t('5-minute timeout · 8192 output tokens · 20 pairs maximum')}
+          </p>
         </SettingsForm>
       </Form>
     </SettingsSection>

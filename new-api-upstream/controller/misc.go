@@ -42,8 +42,14 @@ func GetStatus(c *gin.Context) {
 
 	cs := console_setting.GetConsoleSetting()
 	passkeySetting := system_setting.PasskeySettingsSnapshot()
+	customerSupport := model.GetCustomerSupportContacts()
 	common.OptionMapRWMutex.RLock()
 	defer common.OptionMapRWMutex.RUnlock()
+
+	siteBanner, err := parseSiteBanner(common.OptionMap["SiteBanner"])
+	if err != nil {
+		siteBanner = SiteBannerConfig{Theme: "amber"}
+	}
 
 	legalSetting := system_setting.GetLegalSettings()
 
@@ -64,9 +70,12 @@ func GetStatus(c *gin.Context) {
 		"theme":                       "default",
 		"system_name":                 common.SystemName,
 		"logo":                        common.Logo,
+		"compact_logo":                common.CompactLogo,
 		"favicon":                     common.Favicon,
+		"site_banner":                 siteBanner,
 		"footer_html":                 common.Footer,
 		"wechat_qrcode":               common.WeChatAccountQRCodeImageURL,
+		"customer_support":            customerSupport,
 		"wechat_login":                common.WeChatAuthEnabled,
 		"server_address":              system_setting.ServerAddress,
 		"turnstile_check":             common.TurnstileCheckEnabled,
@@ -219,6 +228,10 @@ func GetHomePageContent(c *gin.Context) {
 }
 
 func SendEmailVerification(c *gin.Context) {
+	if !common.EmailVerificationEnabled {
+		common.ApiErrorStatus(c, http.StatusForbidden, common.NewMessage("Email verification is disabled"))
+		return
+	}
 	email, err := service.ValidateAccountEmail(c.Query("email"))
 	if err != nil {
 		writeSecurityOperationError(c, err)
@@ -232,15 +245,20 @@ func SendEmailVerification(c *gin.Context) {
 	code := common.GenerateVerificationCode(6)
 	common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose)
 	// The address may not belong to an account yet, so the mail follows the
-	// request language.
+	// request language. Keep the code as text: the server generates hexadecimal
+	// verification codes, not numeric-only OTPs.
 	systemName := map[string]any{"SystemName": common.SystemName}
 	subject := i18n.T(c, i18n.MsgEmailVerificationSubject, systemName)
-	content := fmt.Sprintf("<p>%s</p>"+
-		"<p>%s</p>"+
-		"<p>%s</p>",
+	content := common.BuildEmailVerificationHTML(
+		common.SystemName,
+		i18n.T(c, i18n.MsgEmailVerificationHeading),
 		i18n.T(c, i18n.MsgEmailVerificationGreeting, systemName),
-		i18n.T(c, i18n.MsgEmailVerificationCode, map[string]any{"Code": code}),
-		i18n.T(c, i18n.MsgEmailVerificationValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
+		i18n.T(c, i18n.MsgEmailVerificationInstructions),
+		i18n.T(c, i18n.MsgEmailVerificationCodeLabel),
+		code,
+		i18n.T(c, i18n.MsgEmailVerificationValidity, map[string]any{"Minutes": common.VerificationValidMinutes}),
+		i18n.T(c, i18n.MsgEmailVerificationSecurityNote),
+	)
 	err = common.SendEmail(subject, email, content)
 	if err != nil {
 		common.ApiError(c, err)

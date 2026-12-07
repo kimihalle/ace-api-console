@@ -19,6 +19,11 @@ import (
 
 const UserNameMaxLength = 20
 
+const (
+	defaultAffCodeLength         = 4
+	affCodeGenerationMaxAttempts = 32
+)
+
 var userSortColumns = map[string]string{
 	"id":            "id",
 	"username":      "username",
@@ -95,14 +100,18 @@ type User struct {
 	AccessToken          *string                    `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
 	AccessTokenCreatedAt *int64                     `json:"-" gorm:"type:bigint;column:access_token_created_at"`    // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
 	Quota                int                        `json:"quota" gorm:"type:int;default:0"`
+	GiftQuotaAvailable   int                        `json:"gift_quota_available,omitempty" gorm:"-"`
 	UsedQuota            int                        `json:"used_quota" gorm:"type:int;default:0;column:used_quota"` // used quota
 	RequestCount         int                        `json:"request_count" gorm:"type:int;default:0;"`               // request number
 	Group                string                     `json:"group" gorm:"type:varchar(64);default:'default'"`
 	AffCode              string                     `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
+	AffCodeEnabled       bool                       `json:"aff_code_enabled" gorm:"default:true;column:aff_code_enabled"`
+	AffTierID            int                        `json:"aff_tier_id" gorm:"type:int;default:0;column:aff_tier_id;index"`
 	AffCount             int                        `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
 	AffQuota             int                        `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`           // 邀请剩余额度
 	AffHistoryQuota      int                        `json:"aff_history_quota" gorm:"type:int;default:0;column:aff_history"` // 邀请历史额度
 	InviterId            int                        `json:"inviter_id" gorm:"type:int;column:inviter_id;index"`
+	InviterTierID        int                        `json:"-" gorm:"type:int;default:0;column:inviter_tier_id;index"`
 	DeletedAt            gorm.DeletedAt             `gorm:"index"`
 	LinuxDOId            string                     `json:"linux_do_id" gorm:"column:linux_do_id;index"`
 	Setting              string                     `json:"setting" gorm:"type:text;column:setting"`
@@ -112,6 +121,13 @@ type User struct {
 	LastLoginAt          int64                      `json:"last_login_at" gorm:"default:0;column:last_login_at"`
 	AuthVersion          int64                      `json:"-" gorm:"type:bigint;not null;default:1;column:auth_version"`
 	AdminPermissions     map[string]map[string]bool `json:"admin_permissions,omitempty" gorm:"-:all"`
+	// Only used after a successful insert to log the awards actually committed.
+	registrationAwards registrationAwards
+}
+
+type registrationAwards struct {
+	promoted                  bool
+	newUser, invitee, inviter int
 }
 
 func (user *User) ToBaseUser() *UserBase {
@@ -569,11 +585,11 @@ func HardDeleteUserById(id int) (int64, error) {
 	return user.HardDelete()
 }
 
-func inviteUser(inviterId int) error {
-	result := DB.Model(&User{}).Where("id = ?", inviterId).Updates(map[string]any{
+func creditLegacyInviter(tx *gorm.DB, inviterId, quota int) error {
+	result := tx.Model(&User{}).Where("id = ?", inviterId).Updates(map[string]any{
 		"aff_count":   gorm.Expr("aff_count + ?", 1),
-		"aff_quota":   gorm.Expr("aff_quota + ?", common.QuotaForInviter),
-		"aff_history": gorm.Expr("aff_history + ?", common.QuotaForInviter),
+		"aff_quota":   gorm.Expr("aff_quota + ?", quota),
+		"aff_history": gorm.Expr("aff_history + ?", quota),
 	})
 	if result.Error != nil {
 		return result.Error
@@ -674,22 +690,7 @@ func ensureEmailAvailableWithTx(tx *gorm.DB, email string, excludeUserID int) er
 
 func (user *User) Insert(inviterId int) error {
 	if err := DB.Transaction(func(tx *gorm.DB) error {
-		return withNormalizedEmailLock(tx, user.Email, func(tx *gorm.DB) error {
-			if err := user.prepareForInsert(tx); err != nil {
-				return err
-			}
-			user.Quota = common.QuotaForNewUser
-			user.AffCode = common.GetRandomString(4)
-
-			// 初始化用户设置，包括默认的边栏配置
-			if user.Setting == "" {
-				defaultSetting := dto.UserSetting{}
-				// 这里暂时不设置SidebarModules，因为需要在用户创建后根据角色设置
-				user.SetSetting(defaultSetting)
-			}
-
-			return tx.Create(user).Error
-		})
+		return user.InsertWithTx(tx, inviterId)
 	}); err != nil {
 		return err
 	}
@@ -714,19 +715,20 @@ func (user *User) finishInsert(inviterId int) {
 		}
 	}
 
-	if common.QuotaForNewUser > 0 {
-		RecordLog(user.Id, LogTypeSystem, common.NewMessage("New user sign-up bonus {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForNewUser)}))
+	awards := user.registrationAwards
+	user.registrationAwards = registrationAwards{}
+	newUserText, inviteeText := "New user sign-up bonus {{quota}}", "Invitation code bonus {{quota}}"
+	if awards.promoted {
+		newUserText, inviteeText = "New user gift quota {{quota}}", "Invitation code gift quota {{quota}}"
 	}
-	if inviterId != 0 && operation_setting.IsPaymentComplianceConfirmed() {
-		if common.QuotaForInvitee > 0 {
-			_ = IncreaseUserQuota(user.Id, common.QuotaForInvitee, true)
-			RecordLog(user.Id, LogTypeSystem, common.NewMessage("Invitation code bonus {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForInvitee)}))
-		}
-		if common.QuotaForInviter > 0 {
-			//_ = IncreaseUserQuota(inviterId, common.QuotaForInviter)
-			RecordLog(inviterId, LogTypeSystem, common.NewMessage("Bonus for inviting a user {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForInviter)}))
-			_ = inviteUser(inviterId)
-		}
+	if awards.newUser > 0 {
+		RecordLog(user.Id, LogTypeSystem, common.NewMessage(newUserText, map[string]any{"quota": logger.FormatQuota(awards.newUser)}))
+	}
+	if awards.invitee > 0 {
+		RecordLog(user.Id, LogTypeSystem, common.NewMessage(inviteeText, map[string]any{"quota": logger.FormatQuota(awards.invitee)}))
+	}
+	if awards.inviter > 0 {
+		RecordLog(inviterId, LogTypeSystem, common.NewMessage("Bonus for inviting a user {{quota}}", map[string]any{"quota": logger.FormatQuota(awards.inviter)}))
 	}
 }
 
@@ -736,14 +738,67 @@ func (user *User) FinishInsert(inviterId int) {
 
 // InsertWithTx inserts a new user within an existing transaction.
 // This is used for OAuth registration where user creation and binding need to be atomic.
-// Post-creation tasks (sidebar config, logs, inviter rewards) are handled after the transaction commits.
+// All rewards use this transaction's settings; only sidebar config and logs run after commit.
 func (user *User) InsertWithTx(tx *gorm.DB, inviterId int) error {
+	original := *user
+	var err error
+	for attempt := 0; attempt < affCodeGenerationMaxAttempts; attempt++ {
+		*user = original
+		err = tx.Transaction(func(attemptTx *gorm.DB) error {
+			return user.insertWithTx(attemptTx, inviterId)
+		})
+		if err == nil || !isAffCodeUniqueViolation(err) {
+			return err
+		}
+	}
+	*user = original
+	return fmt.Errorf("failed to generate a unique invitation code after %d attempts: %w", affCodeGenerationMaxAttempts, err)
+}
+
+func (user *User) insertWithTx(tx *gorm.DB, inviterId int) error {
 	return withNormalizedEmailLock(tx, user.Email, func(tx *gorm.DB) error {
 		if err := user.prepareForInsert(tx); err != nil {
 			return err
 		}
-		user.Quota = common.QuotaForNewUser
-		user.AffCode = common.GetRandomString(4)
+		settings, err := promotionSettings(tx)
+		if err != nil {
+			return err
+		}
+		user.InviterId = inviterId
+		user.registrationAwards = registrationAwards{promoted: settings.Enabled}
+		if settings.Enabled {
+			user.Quota = 0
+			if user.AffTierID <= 0 {
+				user.AffTierID = settings.DefaultTierID
+			}
+		} else {
+			user.Quota = common.QuotaForNewUser
+			user.registrationAwards.newUser = user.Quota
+			if inviterId > 0 && operation_setting.IsPaymentComplianceConfirmed() {
+				var inviter User
+				if err := lockForUpdate(tx).Select("id", "status", "aff_code_enabled").First(&inviter, inviterId).Error; err != nil {
+					return err
+				}
+				if !inviter.AffCodeEnabled || inviter.Status != common.UserStatusEnabled {
+					return ErrInviteCodeDisabled
+				}
+				if quota := common.QuotaForInvitee; quota > 0 && quota <= common.MaxWalletQuota && user.Quota <= common.MaxWalletQuota-quota {
+					user.registrationAwards.invitee = quota
+					user.Quota += quota
+				}
+				if quota := common.QuotaForInviter; quota > 0 {
+					if err := creditLegacyInviter(tx, inviterId, quota); err != nil {
+						return err
+					}
+					user.registrationAwards.inviter = quota
+				}
+			}
+		}
+		code, err := generateUniqueAffCode(tx)
+		if err != nil {
+			return err
+		}
+		user.AffCode = code
 
 		// 初始化用户设置
 		if user.Setting == "" {
@@ -751,39 +806,105 @@ func (user *User) InsertWithTx(tx *gorm.DB, inviterId int) error {
 			user.SetSetting(defaultSetting)
 		}
 
-		return tx.Create(user).Error
+		if err := tx.Create(user).Error; err != nil {
+			return err
+		}
+		if settings.Enabled {
+			return applyRegistrationGiftGrants(tx, user, inviterId, settings)
+		}
+		return nil
 	})
+}
+
+// EnsureUserAffCode lazily assigns a short default invitation code to legacy
+// users whose code is empty. Existing codes are returned unchanged.
+func EnsureUserAffCode(userID int) (string, error) {
+	if userID <= 0 {
+		return "", errors.New("invalid user id")
+	}
+	for attempt := 0; attempt < affCodeGenerationMaxAttempts; attempt++ {
+		code := ""
+		err := DB.Transaction(func(tx *gorm.DB) error {
+			var user User
+			if err := lockForUpdate(tx).Select("id", "aff_code").First(&user, userID).Error; err != nil {
+				return err
+			}
+			if user.AffCode != "" {
+				code = user.AffCode
+				return nil
+			}
+
+			candidate, err := generateUniqueAffCode(tx)
+			if err != nil {
+				return err
+			}
+			result := tx.Model(&User{}).
+				Where("id = ? AND (aff_code = '' OR aff_code IS NULL)", userID).
+				Update("aff_code", candidate)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 1 {
+				code = candidate
+				return nil
+			}
+
+			// Another request may have populated the code after our read.
+			if err := tx.Select("id", "aff_code").First(&user, userID).Error; err != nil {
+				return err
+			}
+			code = user.AffCode
+			if code == "" {
+				return errors.New("invitation code was not assigned")
+			}
+			return nil
+		})
+		if err == nil {
+			return code, nil
+		}
+		if !isAffCodeUniqueViolation(err) {
+			return "", err
+		}
+	}
+	return "", errors.New("failed to generate a unique invitation code after repeated collisions")
+}
+
+func generateUniqueAffCode(tx *gorm.DB) (string, error) {
+	return generateUniqueAffCodeWith(tx, func() string {
+		return common.GetRandomString(defaultAffCodeLength)
+	})
+}
+
+func generateUniqueAffCodeWith(tx *gorm.DB, nextCandidate func() string) (string, error) {
+	for attempt := 0; attempt < affCodeGenerationMaxAttempts; attempt++ {
+		candidate := nextCandidate()
+		if len(candidate) != defaultAffCodeLength {
+			continue
+		}
+		var count int64
+		if err := tx.Model(&User{}).Where("aff_code = ?", candidate).Count(&count).Error; err != nil {
+			return "", err
+		}
+		if count == 0 {
+			return candidate, nil
+		}
+	}
+	return "", errors.New("failed to generate a unique invitation code after repeated collisions")
+}
+
+func isAffCodeUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "aff_code") &&
+		(strings.Contains(message, "unique") || strings.Contains(message, "duplicate") || strings.Contains(message, "constraint"))
 }
 
 // FinalizeOAuthUserCreation performs post-transaction tasks for OAuth user creation.
 // This should be called after the transaction commits successfully.
 func (user *User) FinalizeOAuthUserCreation(inviterId int) {
-	// 用户创建成功后，根据角色初始化边栏配置
-	var createdUser User
-	if err := DB.Where("id = ?", user.Id).First(&createdUser).Error; err == nil {
-		defaultSidebarConfig := generateDefaultSidebarConfigForRole(createdUser.Role)
-		if defaultSidebarConfig != "" {
-			currentSetting := createdUser.GetSetting()
-			currentSetting.SidebarModules = defaultSidebarConfig
-			createdUser.SetSetting(currentSetting)
-			createdUser.Update(false)
-			common.SysLog(common.LogText("initialized the sidebar config for new user %s (role: %d)", createdUser.Username, createdUser.Role))
-		}
-	}
-
-	if common.QuotaForNewUser > 0 {
-		RecordLog(user.Id, LogTypeSystem, common.NewMessage("New user sign-up bonus {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForNewUser)}))
-	}
-	if inviterId != 0 && operation_setting.IsPaymentComplianceConfirmed() {
-		if common.QuotaForInvitee > 0 {
-			_ = IncreaseUserQuota(user.Id, common.QuotaForInvitee, true)
-			RecordLog(user.Id, LogTypeSystem, common.NewMessage("Invitation code bonus {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForInvitee)}))
-		}
-		if common.QuotaForInviter > 0 {
-			RecordLog(inviterId, LogTypeSystem, common.NewMessage("Bonus for inviting a user {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForInviter)}))
-			_ = inviteUser(inviterId)
-		}
-	}
+	user.finishInsert(inviterId)
 }
 
 func (user *User) Update(updatePassword bool) error {

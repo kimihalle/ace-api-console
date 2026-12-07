@@ -42,3 +42,7 @@ Admin workspace:
 
 - `/admin` opens the native New API web console. User, channel, model, quota, redemption, subscription, system, and audit administration remain entirely in New API's own UI and backend.
 - Set `VITE_NEW_API_CONSOLE_URL` at build time only when the New API console is hosted on a different origin.
+
+## Icon attribution
+
+The frontend icon set uses Solar Icons Bold Duotone by 480 Design, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A visible credit is included in the public-home footer.

@@ -26,6 +26,7 @@ import {
 import { HeaderNavigationSection } from '../maintenance/header-navigation-section'
 import { NoticeSection } from '../maintenance/notice-section'
 import { SidebarModulesSection } from '../maintenance/sidebar-modules-section'
+import { SiteBannerSection } from '../maintenance/site-banner-section'
 import type { SiteSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 
@@ -38,12 +39,16 @@ const SITE_SECTIONS = [
         defaultValues={{
           SystemName: settings.SystemName,
           Logo: settings.Logo,
+          CompactLogo: settings.CompactLogo,
           Favicon: settings.Favicon,
           Footer: settings.Footer,
           About: settings.About,
           HomePageContent: settings.HomePageContent,
           ServerAddress: settings.ServerAddress,
           TaskPublicAddress: settings.TaskPublicAddress,
+          customer_support_qq: settings.customer_support_qq,
+          customer_support_wechat: settings.customer_support_wechat,
+          customer_support_telegram: settings.customer_support_telegram,
           general_setting: {
             docs_link: settings['general_setting.docs_link'],
           },
@@ -60,6 +65,13 @@ const SITE_SECTIONS = [
     titleKey: 'System Notice',
     build: (settings: SiteSettings) => (
       <NoticeSection defaultValue={settings.Notice ?? ''} />
+    ),
+  },
+  {
+    id: 'banner',
+    titleKey: 'Promotional banner',
+    build: (settings: SiteSettings) => (
+      <SiteBannerSection defaultValue={settings.SiteBanner ?? ''} />
     ),
   },
   {

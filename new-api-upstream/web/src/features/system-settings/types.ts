@@ -142,14 +142,19 @@ export type SystemTaskFilters = {
 
 export type SiteSettings = {
   Notice: string
+  SiteBanner: string
   SystemName: string
   Logo: string
+  CompactLogo: string
   Favicon: string
   Footer: string
   About: string
   HomePageContent: string
   ServerAddress: string
   TaskPublicAddress: string
+  customer_support_qq: string
+  customer_support_wechat: string
+  customer_support_telegram: string
   'general_setting.docs_link': string
   'legal.user_agreement': string
   'legal.privacy_policy': string
@@ -320,6 +325,7 @@ export type BillingSettings = {
   'payment_setting.store_delivery_mode': 'both' | 'balance' | 'redemption'
   'payment_setting.amount_options': string
   'payment_setting.amount_discount': string
+  'payment_setting.amount_bonus': string
   'payment_setting.compliance_confirmed': boolean
   'payment_setting.compliance_terms_version': string
   'payment_setting.compliance_confirmed_at': number

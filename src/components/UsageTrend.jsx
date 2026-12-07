@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { ChartSpline, RefreshCw } from 'lucide-react';
+import { ChartSpline, RefreshCw } from './icons.jsx';
 import { newApi } from '../lib/newapi.js';
 import { formatNumber, formatUsdQuota } from '../lib/usage-format.js';
 import { aggregateDailyUsage, buildUsageTrendChart, dailyUsageWindow, summarizeDailyUsage } from '../lib/usage-trend.js';

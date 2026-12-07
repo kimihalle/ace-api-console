@@ -1,22 +1,23 @@
 import { marked } from 'marked';
 
-export const announcementState = { userId: null, mode: 'closed', selected: null, prompted: [] };
+export const announcementState = { userId: null, selected: null, prompted: [] };
 
-// Read persistence is deliberately separate: navigating or closing a list never marks it read.
+// This state only controls reminders. A visit to the inbox suppresses a repeat
+// reminder for the visible batch without writing any read receipts.
 export function announcementTransition(state, action) {
-  if (action.type === 'sync') {
-    const { userId, items, read, blocked } = action;
-    if (state.userId !== userId) state = { ...announcementState, userId };
-    if (!userId || !items.length) return state.mode === 'closed' ? state : { ...state, mode: 'closed', selected: null };
-    if (state.selected && !items.some((item) => item.version === state.selected)) return { ...state, mode: 'list', selected: null };
-    if (blocked || state.mode !== 'closed') return state;
-    const next = items.find((item) => !read.has(item.version) && !state.prompted.includes(item.version));
-    return next ? { ...state, mode: 'reminder', selected: next.version, prompted: items.map((item) => item.version) } : state;
+  if (action.type === 'close') return { ...state, selected: null };
+  if (action.type !== 'sync') return state;
+  const { userId, items, read, blocked, inboxActive } = action;
+  if (state.userId !== userId) state = { ...announcementState, userId };
+  if (!userId) return state;
+  if (inboxActive) return { userId, selected: null, prompted: items.map((item) => item.version) };
+  if (state.selected) {
+    if (items.some((item) => item.version === state.selected) && !read.has(state.selected)) return state;
+    state = { ...state, selected: null };
   }
-  if (action.type === 'list') return { ...state, userId: action.userId, mode: 'list', selected: null, prompted: action.items.map((item) => item.version) };
-  if (action.type === 'detail') return { ...state, mode: 'detail', selected: action.version };
-  if (action.type === 'close') return { ...state, mode: 'closed', selected: null };
-  return state;
+  if (blocked) return state;
+  const next = items.find((item) => !read.has(item.version) && !state.prompted.includes(item.version));
+  return next ? { userId, selected: next.version, prompted: items.map((item) => item.version) } : state;
 }
 
 export function sortAnnouncements(items) {

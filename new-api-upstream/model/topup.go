@@ -25,6 +25,7 @@ type TopUp struct {
 	Status           string  `json:"status"`
 	DeliveryMode     string  `json:"delivery_mode" gorm:"type:varchar(20);default:''"`
 	CreditedQuota    int     `json:"credited_quota" gorm:"type:bigint;default:0"`
+	BonusQuota       int     `json:"bonus_quota" gorm:"type:bigint;default:0"`
 	RedemptionId     int     `json:"redemption_id" gorm:"default:0"`
 	CheckoutAmount   string  `json:"checkout_amount" gorm:"type:varchar(40);default:''"`
 	CheckoutCurrency string  `json:"checkout_currency" gorm:"type:varchar(16);default:''"`
@@ -40,9 +41,22 @@ const (
 func deliverTopUpQuota(tx *gorm.DB, topUp *TopUp, quota *int, updates map[string]any) error {
 	if topUp.CreditedQuota > 0 {
 		*quota = topUp.CreditedQuota
+	} else if topUp.BonusQuota > 0 {
+		if *quota <= 0 || topUp.BonusQuota > common.MaxWalletQuota-*quota {
+			return ErrInvalidTopUpQuota
+		}
+		*quota += topUp.BonusQuota
 	}
 	if topUp.DeliveryMode == "" || topUp.DeliveryMode == TopUpDeliveryBalance {
-		return creditTopUpQuota(tx, topUp.UserId, *quota, updates)
+		if err := creditTopUpQuota(tx, topUp.UserId, *quota, updates); err != nil {
+			return err
+		}
+		switch topUp.PaymentProvider {
+		case PaymentProviderEpay, PaymentProviderStripe, PaymentProviderCreem, PaymentProviderWaffo, PaymentProviderWaffoPancake:
+			return ApplyFirstPaidTopUpReferralReward(tx, topUp)
+		default:
+			return nil
+		}
 	}
 	if topUp.DeliveryMode != TopUpDeliveryRedemption {
 		return errors.New("invalid order delivery mode")

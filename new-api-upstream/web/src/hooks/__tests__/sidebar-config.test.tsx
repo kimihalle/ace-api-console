@@ -129,11 +129,11 @@ describe('audit log sidebar entry', () => {
     config.console.audit = false
     const saved = parseSidebarModulesAdmin(serializeSidebarModulesAdmin(config))
     const { result } = sidebarFor(saved)
-    const titles = result.current
-      .flatMap((group) => group.items)
-      .map((item) => item.title)
-    expect(titles).not.toContain('Audit Logs')
-    expect(titles).toContain('Usage Logs')
+    const generalTitles = result.current
+      .find((group) => group.id === 'general')
+      ?.items.map((item) => item.title)
+    expect(generalTitles).not.toContain('Audit Logs')
+    expect(generalTitles).toContain('Usage Logs')
   })
 
   it('legacy configurations show a separate Audit Logs link immediately after Usage Logs', () => {
@@ -164,19 +164,40 @@ describe('audit log sidebar entry', () => {
     (admin, user) => {
       const { result } = sidebarFor(admin, user)
       expect(
-        result.current
-          .flatMap((group) => group.items)
+        (result.current.find((group) => group.id === 'general')?.items ?? [])
           .some((item) => item.title === 'Audit Logs')
       ).toBe(false)
     }
   )
 
-  it('hiding Usage Logs does not hide the independently configured Audit Logs entry', () => {
+  it('admin log recovery links stay visible even when legacy customer modules are disabled', () => {
+    const { result } = sidebarFor(
+      { console: { enabled: false, audit: false, task: false } },
+      { console: { enabled: false, audit: false, task: false } }
+    )
+    const adminItems = result.current.find((group) => group.id === 'admin')?.items ?? []
+    expect(adminItems).toContainEqual(
+      expect.objectContaining({ title: 'Audit Logs', ignoreSidebarModuleConfig: true })
+    )
+    expect(adminItems).toContainEqual(
+      expect.objectContaining({ title: 'Task Logs', ignoreSidebarModuleConfig: true })
+    )
+  })
+
+  it('a hidden customer Usage Logs module keeps the admin request-log recovery link available', () => {
     const { result } = sidebarFor({ console: { enabled: true, log: false } })
-    const titles = result.current
-      .flatMap((group) => group.items)
-      .map((item) => item.title)
-    expect(titles).not.toContain('Usage Logs')
-    expect(titles).toContain('Audit Logs')
+    const generalItems =
+      result.current.find((group) => group.id === 'general')?.items ?? []
+    const adminItems =
+      result.current.find((group) => group.id === 'admin')?.items ?? []
+    expect(generalItems.some((item) => item.title === 'Usage Logs')).toBe(false)
+    expect(adminItems).toContainEqual(
+      expect.objectContaining({
+        title: 'Usage Logs',
+        url: '/usage-logs/common',
+        ignoreSidebarModuleConfig: true,
+      })
+    )
+    expect(adminItems.some((item) => item.title === 'Audit Logs')).toBe(true)
   })
 })

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Flame, ShieldCheck, TrendingDown } from 'lucide-react'
+import { ArrowRight, Flame, Gift, ShieldCheck, TrendingDown } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
 import type { QuotaDataItem } from '@/features/dashboard/types'
+import { getGiftQuotaSummary } from '@/features/promotion/api'
 import { useStatus } from '@/hooks/use-status'
 import { getCurrencyLabel, isCurrencyDisplayEnabled } from '@/lib/currency'
 import { formatNumber, formatQuota } from '@/lib/format'
@@ -146,6 +147,13 @@ export function SummaryCards() {
   const remainQuota = Number(user?.quota ?? 0)
   const usedQuota = Number(user?.used_quota ?? 0)
   const requestCount = Number(user?.request_count ?? 0)
+
+  const giftWalletQuery = useQuery({
+    queryKey: ['promotion', 'gift-wallet'],
+    queryFn: async () =>
+      requireServerSuccess(await getGiftQuotaSummary()).data,
+    staleTime: 60 * 1000,
+  })
 
   const usageTrendQuery = useQuery({
     queryKey: [
@@ -309,6 +317,28 @@ export function SummaryCards() {
               {formatQuota(remainQuota)}
             </div>
 
+            <div className='bg-background/70 flex min-w-0 items-center justify-between gap-3 rounded-lg border px-2.5 py-2'>
+              <div className='flex min-w-0 items-center gap-2'>
+                <Gift className='text-warning size-3.5 shrink-0' aria-hidden='true' />
+                <div className='min-w-0'>
+                  <div className='text-muted-foreground text-[11px] leading-none font-medium'>
+                    {t('Gift Balance')}
+                  </div>
+                  <div className='text-muted-foreground mt-1 truncate text-[10px]'>
+                    {giftWalletQuery.data?.eligible_groups.length
+                      ? t('Usable in {{count}} groups', {
+                          count: giftWalletQuery.data.eligible_groups.length,
+                        })
+                      : t('No active gift balance')}
+                  </div>
+                </div>
+              </div>
+              <span className='font-mono text-sm font-semibold tabular-nums'>
+                {giftWalletQuery.isLoading
+                  ? '...'
+                  : formatQuota(giftWalletQuery.data?.available_quota ?? 0)}
+              </span>
+            </div>
             <div className='grid grid-cols-2 gap-2'>
               <div className='bg-background/60 rounded-lg px-2.5 py-2'>
                 <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>

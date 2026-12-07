@@ -15,6 +15,7 @@ var Version = "v0.0.0"            // this hard coding will be replaced automatic
 var SystemName = "New API"
 var Footer = ""
 var Logo = ""
+var CompactLogo = ""
 var Favicon = ""
 var TopUpLink = ""
 

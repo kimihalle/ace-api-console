@@ -19,31 +19,24 @@ export const pelicanTargetKey = (target) => JSON.stringify([target.group, target
 
 export const pelicanWorkKey = (target) => JSON.stringify([target.group, target.model, target.latest?.id]);
 
+export function pelicanGalleryView(targets, selection) {
+  const groups = new Map();
+  for (const target of targets) {
+    if (!groups.has(target.group)) groups.set(target.group, []);
+    groups.get(target.group).push(target);
+  }
+  const names = [...groups.keys()];
+  // A single group has no distinct "all" view. Null is reserved for the overview.
+  const tabs = names.length > 1 ? [null, ...names] : names;
+  const active = tabs.includes(selection) ? selection : tabs[0] ?? null;
+  const shelves = active === null ? [...groups] : [[active, groups.get(active)]];
+  return { tabs, active, shelves };
+}
+
 export function pelicanGalleryRecords(targets, histories) {
   return targets.flatMap((target) => {
     const history = histories[pelicanTargetKey(target)];
     const records = history?.loaded ? history.records : target.latest ? [target.latest] : [];
     return successfulPelicanRecords(mergePelicanHistory([], records)).map((sample) => ({ group: target.group, model: target.model, latest: sample }));
   }).sort((a, b) => b.latest.hour - a.latest.hour || b.latest.checked_at - a.latest.checked_at || b.latest.id - a.latest.id);
-}
-
-export function togglePelicanWorkComparison(selected, work) {
-  const key = pelicanWorkKey(work);
-  if (selected.some((item) => pelicanWorkKey(item) === key)) return selected.filter((item) => pelicanWorkKey(item) !== key);
-  if (selected.length >= 4 || work.latest?.status !== 'success' || !work.latest.id) return selected;
-  return [...selected, { group: work.group, model: work.model, latest: { ...work.latest } }];
-}
-
-export function togglePelicanComparison(keys, target, targets) {
-  const available = new Set(targets.filter((item) => item.latest?.status === 'success' && item.latest.id).map(pelicanTargetKey));
-  const current = keys.filter((key) => available.has(key));
-  const key = pelicanTargetKey(target);
-  if (current.includes(key)) return current.filter((item) => item !== key);
-  return available.has(key) && current.length < 4 ? [...current, key] : current;
-}
-
-export function snapshotPelicanComparison(keys, targets) {
-  return keys.slice(0, 4).map((key) => targets.find((target) => pelicanTargetKey(target) === key))
-    .filter((target) => target?.latest?.status === 'success' && target.latest.id)
-    .map((target) => ({ group: target.group, model: target.model, latest: { ...target.latest } }));
 }

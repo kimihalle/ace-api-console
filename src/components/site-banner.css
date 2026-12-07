@@ -1,0 +1,83 @@
+.site-banner {
+  --site-banner-bg: linear-gradient(105deg, #f0a541 0%, #ed8550 54%, #e8784b 100%);
+  --site-banner-ink: #3e241b;
+  --site-banner-link: rgba(255, 255, 255, .2);
+  width: 100%;
+  color: var(--site-banner-ink);
+  background: var(--site-banner-bg);
+}
+.site-banner-coral { --site-banner-bg: linear-gradient(105deg, #e8795a 0%, #e36a4e 55%, #cf5947 100%); --site-banner-ink: #fff8f2; --site-banner-link: rgba(255, 255, 255, .16); }
+.site-banner-ink { --site-banner-bg: linear-gradient(105deg, #273c4b 0%, #38586b 54%, #314d5c 100%); --site-banner-ink: #f7f5f0; --site-banner-link: rgba(255, 255, 255, .14); }
+.site-banner-inner {
+  position: relative;
+  display: flex;
+  min-height: var(--site-banner-height, 36px);
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  max-width: 1480px;
+  padding: 3px 44px;
+  margin: 0 auto;
+}
+.site-banner-inner p {
+  min-width: 0;
+  flex: 0 1 auto;
+  margin: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-banner-inner > a {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 40%;
+  min-height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+  color: inherit;
+  background: var(--site-banner-link);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.site-banner-inner > a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.site-banner-inner > a svg { flex: none; }
+.site-banner-inner > a:hover { background: rgba(255, 255, 255, .23); }
+.site-banner-inner > button {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.site-banner-inner > button:hover { background: rgba(255, 255, 255, .14); }
+.site-banner :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .site-banner-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 3px 42px 3px 10px;
+  }
+  .site-banner-inner p { flex: 1 1 auto; overflow: hidden; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .site-banner-inner > a { min-height: 28px; padding-inline: 8px; font-size: 11px; }
+  .site-banner-inner > button { top: 50%; right: 5px; transform: translateY(-50%); }
+}

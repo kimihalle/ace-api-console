@@ -1,8 +1,10 @@
 package controller
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"sort"
@@ -45,6 +47,19 @@ func isPositiveOptionValue(value string) bool {
 	}
 	floatValue, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
 	return err == nil && floatValue > 0
+}
+
+func validateAmountBonusOption(raw string) error {
+	var bonuses map[int]float64
+	if err := json.Unmarshal([]byte(raw), &bonuses); err != nil || bonuses == nil {
+		return errors.New("amount bonus must be a JSON object")
+	}
+	for amount, bonus := range bonuses {
+		if amount <= 0 || bonus < 0 || math.IsNaN(bonus) || math.IsInf(bonus, 0) {
+			return errors.New("invalid amount bonus entry")
+		}
+	}
+	return nil
 }
 
 func collectModelNamesFromOptionValue(raw string, modelNames map[string]struct{}) {
@@ -197,8 +212,29 @@ func UpdateOption(c *gin.Context) {
 		option.Value = fmt.Sprintf("%v", option.Value)
 	}
 	switch option.Key {
+	case "Logo", "CompactLogo":
+		if value := option.Value.(string); value != "" && !siteLogoExists(value) {
+			if option.Key == "CompactLogo" {
+				common.ApiErrorT(c, "Upload a local image for the compact sidebar logo.")
+			} else {
+				common.ApiErrorT(c, "Upload a local image for the site logo.")
+			}
+			return
+		}
+	case "SiteBanner":
+		value, err := validateSiteBannerOption(option.Value.(string))
+		if err != nil {
+			common.ApiErrorT(c, "Invalid site banner configuration")
+			return
+		}
+		option.Value = value
 	case "payment_setting.store_delivery_mode":
 		if option.Value != "both" && option.Value != "balance" && option.Value != "redemption" {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+	case "payment_setting.amount_bonus":
+		if err := validateAmountBonusOption(option.Value.(string)); err != nil {
 			common.ApiErrorT(c, "Invalid parameters")
 			return
 		}

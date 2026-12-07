@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Activity,
+  Archive,
   ChartNoAxesCombined,
   Box,
   ClipboardList,
@@ -140,13 +141,34 @@ export function useSidebarData(): SidebarData {
             icon: ChartNoAxesCombined,
             requiredRole: ROLE.SUPER_ADMIN,
           },
-          { title: t('Usage Logs'), url: '/usage-logs/common', icon: FileText },
+          {
+            title: t('Usage Logs'),
+            url: '/usage-logs/common',
+            icon: FileText,
+            requiredRole: ROLE.ADMIN,
+            ignoreSidebarModuleConfig: true,
+          },
           {
             title: t('Audit Logs'),
             url: '/usage-logs/audit',
             icon: ClipboardList,
+            requiredRole: ROLE.ADMIN,
+            ignoreSidebarModuleConfig: true,
           },
-          { title: t('Task Logs'), url: '/usage-logs/task', icon: ListTodo },
+          {
+            title: t('Request Archive'),
+            url: '/request-transcripts',
+            icon: Archive,
+            requiredRole: ROLE.SUPER_ADMIN,
+            ignoreSidebarModuleConfig: true,
+          },
+          {
+            title: t('Task Logs'),
+            url: '/usage-logs/task',
+            icon: ListTodo,
+            requiredRole: ROLE.ADMIN,
+            ignoreSidebarModuleConfig: true,
+          },
           {
             title: t('Image generation records'),
             url: '/image-studio',

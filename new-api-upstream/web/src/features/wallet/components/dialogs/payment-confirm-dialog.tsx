@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Loader2 } from 'lucide-react'
+import { Gift, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -30,7 +30,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatLocalCurrencyAmount } from '@/lib/currency'
+import {
+  formatCurrencyFromUSD,
+  formatLocalCurrencyAmount,
+  getCurrencyDisplay,
+} from '@/lib/currency'
 
 import { DEFAULT_DISCOUNT_RATE } from '../../constants'
 import { formatCurrency, getPaymentIcon } from '../../lib'
@@ -47,6 +51,7 @@ interface PaymentConfirmDialogProps {
   processing: boolean
   discountRate?: number
   usdExchangeRate?: number
+  amountBonus?: number
 }
 
 export function PaymentConfirmDialog({
@@ -60,11 +65,18 @@ export function PaymentConfirmDialog({
   processing,
   discountRate = DEFAULT_DISCOUNT_RATE,
   usdExchangeRate = 1,
+  amountBonus = 0,
 }: PaymentConfirmDialogProps) {
   const { t } = useTranslation()
   const hasDiscount = discountRate > 0 && discountRate < 1 && paymentAmount > 0
   const originalAmount = hasDiscount ? paymentAmount / discountRate : 0
   const discountAmount = hasDiscount ? originalAmount - paymentAmount : 0
+  const hasBonus = Number.isFinite(amountBonus) && amountBonus > 0
+  const currencyConfig = getCurrencyDisplay().config
+  const topupAmountUSD =
+    currencyConfig.quotaDisplayType === 'TOKENS'
+      ? topupAmount / currencyConfig.quotaPerUnit
+      : topupAmount
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -91,6 +103,37 @@ export function PaymentConfirmDialog({
               })}
             </span>
           </div>
+
+          {hasBonus && (
+            <div className='rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 dark:bg-amber-500/10'>
+              <div className='flex items-center justify-between gap-3 text-sm'>
+                <span className='inline-flex items-center gap-2 text-amber-700 dark:text-amber-300'>
+                  <Gift className='h-4 w-4' aria-hidden='true' />
+                  {t('Recharge bonus')}
+                </span>
+                <span className='font-semibold text-amber-700 dark:text-amber-300'>
+                  +
+                  {formatCurrencyFromUSD(amountBonus, {
+                    digitsLarge: 2,
+                    digitsSmall: 2,
+                    abbreviate: false,
+                  })}
+                </span>
+              </div>
+              <div className='mt-2 flex items-center justify-between border-t border-amber-500/15 pt-2 text-sm'>
+                <span className='text-muted-foreground'>
+                  {t('Estimated total credit')}
+                </span>
+                <span className='font-semibold'>
+                  {formatCurrencyFromUSD(topupAmountUSD + amountBonus, {
+                    digitsLarge: 2,
+                    digitsSmall: 2,
+                    abbreviate: false,
+                  })}
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className='flex items-center justify-between'>
             <span className='text-muted-foreground text-sm'>

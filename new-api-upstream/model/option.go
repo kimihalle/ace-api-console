@@ -51,6 +51,8 @@ func InitOptionMap() {
 	common.OptionMap["AutomaticDisableChannelEnabled"] = strconv.FormatBool(common.AutomaticDisableChannelEnabled)
 	common.OptionMap["AutomaticEnableChannelEnabled"] = strconv.FormatBool(common.AutomaticEnableChannelEnabled)
 	common.OptionMap["LogConsumeEnabled"] = strconv.FormatBool(common.LogConsumeEnabled)
+	common.OptionMap[RequestTranscriptLoggingEnabledOption] = "false"
+	common.OptionMap[RequestTranscriptRetentionDaysOption] = strconv.Itoa(DefaultRequestTranscriptRetentionDays)
 	common.OptionMap["DisplayInCurrencyEnabled"] = strconv.FormatBool(common.DisplayInCurrencyEnabled)
 	common.OptionMap["DisplayTokenStatEnabled"] = strconv.FormatBool(common.DisplayTokenStatEnabled)
 	common.OptionMap["DrawingEnabled"] = strconv.FormatBool(common.DrawingEnabled)
@@ -78,10 +80,15 @@ func InitOptionMap() {
 	common.OptionMap["Notice"] = ""
 	common.OptionMap["About"] = ""
 	common.OptionMap["HomePageContent"] = ""
+	common.OptionMap["customer_support_qq"] = ""
+	common.OptionMap["customer_support_wechat"] = ""
+	common.OptionMap["customer_support_telegram"] = ""
 	common.OptionMap["Footer"] = common.Footer
 	common.OptionMap["SystemName"] = common.SystemName
 	common.OptionMap["Logo"] = common.Logo
+	common.OptionMap["CompactLogo"] = common.CompactLogo
 	common.OptionMap["Favicon"] = common.Favicon
+	common.OptionMap["SiteBanner"] = `{"enabled":false,"text":"","actionLabel":"","url":"","theme":"amber"}`
 	common.OptionMap["ServerAddress"] = ""
 	common.OptionMap["TaskPublicAddress"] = system_setting.TaskPublicAddress
 	common.OptionMap["WorkerUrl"] = system_setting.WorkerUrl
@@ -232,6 +239,12 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if _, err := normalizeCustomerSupportOption(key, value); err != nil {
+		return err
+	}
+	if err := validateRequestTranscriptOption(key, value); err != nil {
+		return err
+	}
 	if key == GroupDisplayOrderOption {
 		return validateGroupDisplayOrder(value)
 	}
@@ -257,7 +270,12 @@ func validateOptionValue(key string, value string) error {
 }
 
 func UpdateOption(key string, value string) error {
-	if key == GroupDisplayOrderOption || key == "SystemName" || key == "Logo" || key == "Favicon" {
+	var err error
+	value, err = normalizeCustomerSupportOption(key, value)
+	if err != nil {
+		return err
+	}
+	if key == GroupDisplayOrderOption || key == "SystemName" || key == "Logo" || key == "CompactLogo" || key == "Favicon" {
 		return UpdateOptionsBulk(map[string]string{key: value})
 	}
 	if IsRequestPolicyOption(key) {
@@ -296,6 +314,14 @@ func UpdateOption(key string, value string) error {
 func UpdateOptionsBulk(values map[string]string) error {
 	if len(values) == 0 {
 		return nil
+	}
+	values = maps.Clone(values)
+	for key, value := range values {
+		normalized, err := normalizeCustomerSupportOption(key, value)
+		if err != nil {
+			return err
+		}
+		values[key] = normalized
 	}
 	for key := range values {
 		if IsPasskeyDomainOption(key) {
@@ -606,6 +632,8 @@ func updateOptionMap(key string, value string) (err error) {
 		common.SystemName = value
 	case "Logo":
 		common.Logo = value
+	case "CompactLogo":
+		common.CompactLogo = value
 	case "Favicon":
 		common.Favicon = value
 	case "WeChatServerAddress":

@@ -1,0 +1,399 @@
+/* Dark palette adaptations for the customer dashboard, usage records and API keys.
+   Loaded after the component styles; all rules stay inside the console dark theme. */
+.console-shell[data-theme="dark"] {
+  color: var(--theme-text);
+  color-scheme: dark;
+}
+
+/* Dashboard cards, values and supporting copy */
+.console-shell[data-theme="dark"] .main-content,
+.console-shell[data-theme="dark"] .dashboard-content { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .panel,
+.console-shell[data-theme="dark"] .dashboard-connect-panel,
+.console-shell[data-theme="dark"] .dashboard-recent-panel,
+.console-shell[data-theme="dark"] .dashboard-model-charts > .panel {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.console-shell[data-theme="dark"] :is(.dashboard-section-heading h2, .dashboard-panel-heading h2, .dashboard-section-heading > div h2,
+  .dashboard-recent-copy > strong, .dashboard-recent-cost, .dm-value) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] :is(.dashboard-heading-kicker, .dashboard-section-heading p, .dashboard-section-kicker,
+  .dashboard-section-heading > div > span, .dashboard-recent-copy > span, .dashboard-recent-state,
+  .dm-heading h3, .dm-foot, .dm-gift small) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .dm-card {
+  border-color: var(--theme-line);
+  background: var(--theme-surface);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .15);
+}
+.console-shell[data-theme="dark"] .dm-card::after { opacity: .22; }
+.console-shell[data-theme="dark"] .dm-card.dm-balance {
+  border-color: color-mix(in srgb, var(--theme-accent) 28%, var(--theme-line));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--theme-accent-soft) 82%, var(--theme-surface)), var(--theme-surface) 78%);
+}
+.console-shell[data-theme="dark"] .dm-card.dm-gift-balance {
+  border-color: color-mix(in srgb, var(--theme-green) 24%, var(--theme-line));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--theme-green) 9%, var(--theme-surface)), var(--theme-surface) 78%);
+}
+.console-shell[data-theme="dark"] .dm-card.dm-daily,
+.console-shell[data-theme="dark"] .dm-card.dm-quota,
+.console-shell[data-theme="dark"] .dm-card.dm-tokens,
+.console-shell[data-theme="dark"] .dm-card.dm-lifetime-tokens { background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .dm-icon,
+.console-shell[data-theme="dark"] .dm-card .dm-icon,
+.console-shell[data-theme="dark"] .dashboard-recent-mark {
+  border-color: var(--theme-line);
+  color: var(--theme-accent);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .dm-gift-balance .dm-icon,
+.console-shell[data-theme="dark"] .dm-daily .dm-icon { color: var(--theme-green); }
+.console-shell[data-theme="dark"] .dm-gift-expiry { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .dm-quota .dm-icon { color: var(--theme-gold); }
+.console-shell[data-theme="dark"] .dm-tokens .dm-icon { color: var(--theme-blue); }
+.console-shell[data-theme="dark"] .dm-lifetime-tokens .dm-icon { color: var(--theme-blue); }
+.console-shell[data-theme="dark"] .dm-gift,
+.console-shell[data-theme="dark"] .dm-gift b { color: color-mix(in srgb, var(--theme-green) 78%, var(--theme-text)); }
+.console-shell[data-theme="dark"] .dm-status { border-color: color-mix(in srgb, var(--theme-gold) 36%, var(--theme-line)); color: var(--theme-gold); background: color-mix(in srgb, var(--theme-gold) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .dm-foot > b { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .dm-topup {
+  border-color: var(--theme-line);
+  color: var(--theme-accent);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .dm-topup:hover {
+  border-color: color-mix(in srgb, var(--theme-accent) 50%, var(--theme-line));
+  background: var(--theme-hover);
+}
+
+/* Dashboard quick-connect and recent-activity panel */
+.console-shell[data-theme="dark"] .dashboard-endpoint-block > span { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .dashboard-endpoint-block > div,
+.console-shell[data-theme="dark"] .dashboard-endpoint-block code { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .dashboard-endpoint-block code {
+  border-color: var(--theme-line);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .dashboard-recent-list { border-top-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .dashboard-recent-row { border-bottom-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .dashboard-recent-copy > span i { background: var(--theme-green); }
+.console-shell[data-theme="dark"] .dashboard-recent-copy > span b,
+.console-shell[data-theme="dark"] .dashboard-recent-state.is-error { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .dashboard-view-all { color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .dashboard-view-all:hover { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .dashboard-loading-dot { background: var(--theme-accent); box-shadow: 0 0 0 4px var(--theme-accent-soft); }
+
+/* Check-in is part of the dashboard surface, not a floating light card. */
+.console-shell[data-theme="dark"] .check-in-card {
+  border-color: color-mix(in srgb, var(--theme-accent) 28%, var(--theme-line));
+  color: var(--theme-text);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--theme-accent-soft) 60%, var(--theme-surface)), var(--theme-surface) 60%);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .15);
+}
+.console-shell[data-theme="dark"] .check-in-icon { border-color: var(--theme-line); color: var(--theme-accent); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .check-in-card.is-checked .check-in-icon { color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 14%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .check-in-title-row h2 { color: var(--theme-text); }
+.console-shell[data-theme="dark"] :is(.check-in-badge, .check-in-done) { color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 13%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] :is(.check-in-copy > p, .check-in-month, .check-in-action > small) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .check-in-success { color: var(--theme-green); }
+.console-shell[data-theme="dark"] .check-in-error { color: var(--theme-red); }
+.console-shell[data-theme="dark"] .check-in-retry { color: var(--theme-accent); }
+
+/* Dashboard chart axes, grids and labels; keep data series colors intact. */
+.console-shell[data-theme="dark"] :is(.model-chart-heading h2, .model-chart-total strong, .model-share-center strong,
+  .model-chart-state, .model-share-legend > div, .model-share-legend > div > strong) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] :is(.model-chart-heading p, .model-chart-total span, .model-share-center span) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-chart-heading h2 svg { color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .model-share-track { stroke: var(--theme-raised); }
+.console-shell[data-theme="dark"] .model-chart-state button {
+  border-color: var(--theme-line);
+  color: var(--theme-accent);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .model-chart-state.is-error { color: var(--theme-red); }
+
+/* Usage filters and controls */
+.console-shell[data-theme="dark"] .usage-filter-form { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .usage-filter-field,
+.console-shell[data-theme="dark"] .usage-filter-field .model-select { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-filter-control,
+.console-shell[data-theme="dark"] .usage-filter-select-control {
+  border-color: var(--theme-line);
+  color: var(--theme-muted);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .usage-filter-control > input,
+.console-shell[data-theme="dark"] .usage-filter-select-control .model-select__value { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .usage-filter-control > input::placeholder { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .usage-filter-control > svg { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .usage-filter-control:focus-within { border-color: var(--theme-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent) 20%, transparent); }
+.console-shell[data-theme="dark"] .model-select__menu {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .38);
+}
+.console-shell[data-theme="dark"] .model-select__option { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .model-select__option:hover,
+.console-shell[data-theme="dark"] .model-select__option.is-active { background: var(--theme-hover); }
+.console-shell[data-theme="dark"] :is(.model-select__group, .model-select__empty) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-select__search-input { border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-filter-advanced-wrap { border-top-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .usage-filter-advanced-wrap > summary,
+.console-shell[data-theme="dark"] .usage-filter-advanced-wrap > summary > svg:first-child,
+.console-shell[data-theme="dark"] .usage-filter-chevron { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-filter-advanced-wrap > summary > b { border-color: var(--theme-line); color: var(--theme-accent); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-filter-advanced input[type="date"] { color-scheme: dark; }
+.console-shell[data-theme="dark"] .usage-filter-hint { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-filter-error { color: var(--theme-red); }
+.console-shell[data-theme="dark"] .usage-filter-actions .button.outline:hover:not(:disabled) { color: var(--theme-text); background: var(--theme-hover); }
+
+/* Usage log, top-up and management tables */
+.console-shell[data-theme="dark"] :is(.usage-log-heading, .usage-log-tabs, .usage-section-tabs) { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .usage-log-heading { border-bottom-color: var(--theme-line); }
+.console-shell[data-theme="dark"] :is(.usage-log-heading h2, .usage-topup-heading h2, .usage-detail-table th) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] :is(.usage-log-heading p, .usage-topup-heading p, .usage-duration-heading svg,
+  .usage-log-table .usage-pair-divider, .usage-log-table .usage-timing-missing, .usage-timing-divider,
+  .usage-empty-model, .usage-topup-no-duration, .usage-page-picker, .usage-topup-empty) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] :is(.usage-log-heading-actions .segmented button, .usage-log-tabs > button,
+  .usage-section-tabs button, .usage-log-panel .usage-log-heading-actions .usage-log-export,
+  .usage-log-refresh, .usage-detail-toggle, .dashboard-view-all) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] :is(.usage-log-heading-actions .segmented button:hover, .usage-log-tabs > button:hover,
+  .usage-section-tabs button:hover, .usage-log-panel .usage-log-heading-actions .usage-log-export:hover:not(:disabled),
+  .usage-log-tabs > button.selected, .usage-section-tabs button.selected) { color: var(--theme-accent); }
+.console-shell[data-theme="dark"] :is(.usage-log-tabs > button.selected, .usage-section-tabs button.selected)::after { background: var(--theme-accent); }
+.console-shell[data-theme="dark"] .usage-log-summary {
+  border-color: color-mix(in srgb, var(--theme-green) 25%, var(--theme-line));
+  color: var(--theme-green);
+  background: color-mix(in srgb, var(--theme-green) 8%, var(--theme-surface));
+}
+.console-shell[data-theme="dark"] :is(.usage-log-summary-main, .usage-log-summary-meta, .usage-summary-metric,
+  .usage-log-summary-main > strong, .usage-log-summary-meta b, .usage-summary-metric > svg) { color: var(--theme-green); }
+.console-shell[data-theme="dark"] .usage-log-summary-meta i { background: var(--theme-line); }
+.console-shell[data-theme="dark"] .usage-log-summary-meta small { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-log-refresh { border-color: var(--theme-line); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-log-refresh:hover:not(:disabled) { border-color: var(--theme-accent); color: var(--theme-accent); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .usage-log-table-wrap,
+.console-shell[data-theme="dark"] .usage-topup-heading { border-top-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .usage-log-table thead th,
+.console-shell[data-theme="dark"] .usage-topup-table th {
+  border-bottom-color: var(--theme-line);
+  color: var(--theme-muted);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .usage-log-table tbody td,
+.console-shell[data-theme="dark"] .usage-topup-table td {
+  border-bottom-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+.console-shell[data-theme="dark"] .usage-log-table tbody tr:hover > td:not([colspan]),
+.console-shell[data-theme="dark"] .usage-topup-table tbody tr:hover td,
+.console-shell[data-theme="dark"] .usage-log-table tbody tr.is-expanded > td { background: var(--theme-hover); }
+/* Billing breakdown is a separate colspan row; the ordinary log-cell rule
+   gives it a white base background, so theme that surface explicitly. */
+.console-shell[data-theme="dark"] .usage-log-table tbody tr.usage-cost-expanded > td {
+  border-bottom-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+.console-shell[data-theme="dark"] .usage-log-table thead th:last-child { background: var(--theme-raised); box-shadow: -12px 0 16px -15px rgba(0,0,0,.9); }
+.console-shell[data-theme="dark"] .usage-log-table tbody tr > td:last-child:not([colspan]) { background: var(--theme-surface); box-shadow: -12px 0 16px -15px rgba(0,0,0,.9); }
+.console-shell[data-theme="dark"] .usage-log-table tbody tr:hover > td:last-child:not([colspan]),
+.console-shell[data-theme="dark"] .usage-log-table tbody tr.is-expanded > td:last-child:not([colspan]) { background: var(--theme-hover); }
+.console-shell[data-theme="dark"] :is(.usage-log-table .usage-time, .usage-log-table .usage-model, .usage-log-table .usage-cost,
+  .usage-log-table .usage-count, .usage-log-table .usage-token-name, .usage-log-table .usage-request-id,
+  .usage-log-table .usage-page-picker, .usage-topup-table .usage-topup-credit, .usage-topup-table td code) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] :is(.usage-log-table .usage-token-name, .usage-model-brand, .usage-model-identity,
+  .usage-page-picker select, .usage-recharge-description) {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .usage-model-brand { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-token-group { color: var(--theme-gold); }
+.console-shell[data-theme="dark"] .management-action { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .usage-page-picker select { color-scheme: dark; }
+.console-shell[data-theme="dark"] .table-empty { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-pagination { color: var(--theme-muted); border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] :is(.usage-type-pill.consumption, .usage-stream-tag) { color: var(--theme-text); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-type-pill.topup,
+.console-shell[data-theme="dark"] .usage-result-pill.success { color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 14%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-type-pill.failure,
+.console-shell[data-theme="dark"] .usage-result-pill.failure { color: var(--theme-red); background: color-mix(in srgb, var(--theme-red) 13%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-type-pill.management { color: var(--theme-accent); background: var(--theme-accent-soft); }
+.console-shell[data-theme="dark"] .usage-topup-status.success { color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-topup-status.pending { color: var(--theme-gold); background: color-mix(in srgb, var(--theme-gold) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-topup-status.failure { color: var(--theme-red); background: color-mix(in srgb, var(--theme-red) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-topup-status.neutral { color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-timing-value,
+.console-shell[data-theme="dark"] .usage-throughput { border-color: color-mix(in srgb, var(--theme-green) 34%, var(--theme-line)); color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-timing-value.is-moderate,
+.console-shell[data-theme="dark"] .usage-throughput.is-moderate { border-color: color-mix(in srgb, var(--theme-gold) 34%, var(--theme-line)); color: var(--theme-gold); background: color-mix(in srgb, var(--theme-gold) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-timing-value.is-slow,
+.console-shell[data-theme="dark"] .usage-throughput.is-slow { border-color: color-mix(in srgb, var(--theme-red) 34%, var(--theme-line)); color: var(--theme-red); background: color-mix(in srgb, var(--theme-red) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-timing-value.is-missing,
+.console-shell[data-theme="dark"] .usage-throughput.is-missing { border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised); }
+
+/* Inline billing breakdowns in the usage table */
+.console-shell[data-theme="dark"] .usage-cost-toggle { border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-cost-toggle:hover,
+.console-shell[data-theme="dark"] .usage-cost-toggle[aria-expanded="true"] { background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .usage-cost-toggle svg { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] :is(.usage-price-card, .usage-price-final) {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: none;
+}
+.console-shell[data-theme="dark"] :is(.usage-price-card h4, .usage-price-final h4, .usage-price-card p,
+  .usage-price-card strong, .usage-price-final > strong, .usage-price-final p) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] :is(.usage-price-card small, .usage-price-card .usage-price-unavailable,
+  .usage-price-final p span) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] :is(.usage-price-card.original, .usage-price-card.ratio, .usage-price-card.actual,
+  .usage-price-final) { border-color: var(--theme-line); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-price-final p b { color: var(--theme-red); }
+.console-shell[data-theme="dark"] .usage-price-icon { color: var(--theme-blue); background: var(--theme-surface); }
+
+/* API key list, search, previews and state/action controls */
+.console-shell[data-theme="dark"] .api-keys-toolbar .filter-control,
+.console-shell[data-theme="dark"] .api-keys-toolbar .filter-control:focus-within {
+  border-color: var(--theme-line);
+  color: var(--theme-muted);
+  background: var(--theme-raised);
+  outline-color: var(--theme-accent);
+}
+.console-shell[data-theme="dark"] .api-keys-toolbar .filter-control input { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .api-keys-toolbar .filter-control input::placeholder { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .api-keys-toolbar-actions > span,
+.console-shell[data-theme="dark"] .key-last-use,
+.console-shell[data-theme="dark"] .key-mobile-label { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .workspace-key-table { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .workspace-key-table th {
+  border-bottom-color: var(--theme-line);
+  color: var(--theme-muted);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .workspace-key-table td {
+  border-bottom-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+.console-shell[data-theme="dark"] .workspace-key-table .key-name { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .workspace-key-table tbody tr:hover td { background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .workspace-key-table tbody tr { border-top-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .workspace-key-table .key-preview {
+  border: 1px solid var(--theme-line);
+  color: var(--theme-muted);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .workspace-key-table .key-group-icon { border-color: var(--theme-line); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .workspace-key-table .key-group-icon.is-empty { color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .key-state-control { border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .key-state-control[aria-checked="true"] { color: var(--theme-green); }
+.console-shell[data-theme="dark"] .key-state-control:not(:disabled):hover { border-color: currentColor; }
+.console-shell[data-theme="dark"] .api-key-actions .key-cc-import { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .api-key-actions .key-cc-import:hover:not(:disabled) { color: var(--theme-accent); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .api-key-actions .key-cc-import:disabled { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .api-key-actions .key-delete { color: var(--theme-red); }
+.console-shell[data-theme="dark"] .key-secret-row .icon-button,
+.console-shell[data-theme="dark"] .api-key-actions .icon-button { border-color: var(--theme-line); color: var(--theme-muted); background: transparent; }
+.console-shell[data-theme="dark"] :is(.key-secret-row .icon-button, .api-key-actions .icon-button):hover { color: var(--theme-text); background: var(--theme-hover); }
+
+/* The key create/edit dialog and usage details drawer are portaled to body. */
+html[data-console-theme="dark"] .compact-dialog.key-dialog,
+html[data-console-theme="dark"] .compact-dialog.referral-transfer-dialog {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+html[data-console-theme="dark"] :is(.compact-dialog.key-dialog, .compact-dialog.referral-transfer-dialog) :is(.modal-heading, .modal-heading h2) {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+}
+html[data-console-theme="dark"] :is(.compact-dialog.key-dialog, .compact-dialog.referral-transfer-dialog) :is(.field-label, .key-limit-hint, p, small) { color: var(--theme-muted); }
+html[data-console-theme="dark"] .compact-dialog.key-dialog :is(input, select, textarea),
+html[data-console-theme="dark"] .compact-dialog.referral-transfer-dialog :is(input, select, textarea) {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+}
+html[data-console-theme="dark"] .key-dialog .secret-field {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+}
+html[data-console-theme="dark"] .key-dialog .secret-field code { color: inherit; background: transparent; }
+html[data-console-theme="dark"] .usage-details-drawer {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: -18px 8px 54px rgba(0, 0, 0, .48);
+}
+html[data-console-theme="dark"] .usage-details-drawer :is(.usage-drawer-header, .usage-drawer-footer) {
+  border-color: var(--theme-line);
+  background: var(--theme-raised);
+}
+html[data-console-theme="dark"] .usage-details-drawer :is(.usage-drawer-title-wrap h2, .usage-drawer-section > h3,
+  .usage-drawer-info-item > strong, .usage-drawer-stat > strong, .usage-drawer-meta, .usage-drawer-id-preview) { color: var(--theme-text); }
+html[data-console-theme="dark"] .usage-details-drawer :is(.usage-drawer-eyebrow, .usage-drawer-meta svg,
+  .usage-drawer-info-item > span, .usage-drawer-stat > span) { color: var(--theme-muted); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-section > h3::before { background: var(--theme-accent); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-scroll { scrollbar-color: var(--theme-subtle) transparent; }
+/* The usage drawer is mounted in a body portal, so shell-scoped rules above
+   do not reach its billing cards. Keep their category information, but replace
+   the leftover light panels and ink colors when the console is dark. */
+html[data-console-theme="dark"] .usage-details-drawer :is(.usage-price-card, .usage-price-final) {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+  box-shadow: none;
+}
+html[data-console-theme="dark"] .usage-details-drawer :is(.usage-price-card.original, .usage-price-card.ratio,
+  .usage-price-card.actual, .usage-price-final) { border-color: var(--theme-line); background: var(--theme-raised); }
+html[data-console-theme="dark"] .usage-details-drawer :is(.usage-price-card h4, .usage-price-card p,
+  .usage-price-card strong, .usage-price-final h4, .usage-price-final > strong, .usage-price-final p) { color: var(--theme-text); }
+html[data-console-theme="dark"] .usage-details-drawer :is(.usage-price-card small, .usage-price-card .usage-price-unavailable,
+  .usage-price-final p span) { color: var(--theme-muted); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-price-icon { color: var(--theme-blue); background: var(--theme-surface); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-price-final p b { color: var(--theme-red); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-summary strong.is-success { color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 12%, var(--theme-surface)); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-summary strong.is-failure { color: var(--theme-red); background: color-mix(in srgb, var(--theme-red) 12%, var(--theme-surface)); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-close {
+  border-color: var(--theme-line);
+  color: var(--theme-muted);
+  background: var(--theme-surface);
+}
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-close:hover { color: var(--theme-text); background: var(--theme-hover); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-stat,
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-detail-card {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+  box-shadow: none;
+}
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-stat.cost { border-color: var(--theme-line); background: var(--theme-surface); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-request-id > strong {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+}
+html[data-console-theme="dark"] .usage-details-drawer .usage-drawer-request-id > button { color: var(--theme-muted); }
+html[data-console-theme="dark"] .usage-details-drawer .usage-recharge-description {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+}
+
+@media (max-width: 680px) {
+  .console-shell[data-theme="dark"] .usage-log-table tbody td,
+  .console-shell[data-theme="dark"] .workspace-key-table tbody td { color: var(--theme-text); }
+  html[data-console-theme="dark"] .usage-details-drawer { background: var(--theme-surface); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console-shell[data-theme="dark"] *,
+  .console-shell[data-theme="dark"] *::before,
+  .console-shell[data-theme="dark"] *::after { scroll-behavior: auto; }
+}

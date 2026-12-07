@@ -1,0 +1,34 @@
+.site-banner-settings-section {
+  width: 100%;
+  max-width: 980px;
+}
+.site-banner-preview {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px 38px 7px 14px;
+  border-radius: 6px;
+  color: #3e241b;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.45;
+  text-align: center;
+}
+.site-banner-preview-amber { background: linear-gradient(105deg, #f0a541 0%, #ed8550 54%, #e8784b 100%); }
+.site-banner-preview-coral { color: #fff8f2; background: linear-gradient(105deg, #e8795a 0%, #e36a4e 55%, #cf5947 100%); }
+.site-banner-preview-ink { color: #f7f5f0; background: linear-gradient(105deg, #273c4b 0%, #38586b 54%, #314d5c 100%); }
+.site-banner-preview-action {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .2);
+  font-size: 11px;
+}
+.site-banner-preview-coral .site-banner-preview-action,
+.site-banner-preview-ink .site-banner-preview-action { background: rgba(255, 255, 255, .14); }
+@media (max-width: 620px) {
+  .site-banner-preview { flex-wrap: wrap; gap: 5px 8px; font-size: 12px; }
+}

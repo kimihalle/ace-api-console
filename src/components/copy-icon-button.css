@@ -1,0 +1,27 @@
+/* Shared API-key copy treatment; labels don't turn a secondary action into a primary button. */
+button.copy-icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 27px;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  color: var(--copy-icon-ink, #8c96a3);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+button.copy-icon-button--labeled { width: auto; padding-inline: 7px; color: var(--copy-label-ink, #65707b); font-size: 12px; font-weight: 550; white-space: nowrap; }
+.copy-icon-button > svg { flex: none; width: 15px; height: 15px; }
+button.copy-icon-button:hover:not(:disabled) { color: var(--copy-hover-ink, #4c5663); background: var(--copy-hover-bg, #f2f3f4); }
+button.copy-icon-button:focus-visible { outline: 2px solid var(--accent, #a9543a); outline-offset: 2px; }
+button.copy-icon-button:disabled { cursor: not-allowed; opacity: .55; }
+@media (pointer: coarse) {
+  button.copy-icon-button { min-width: 44px; min-height: 44px; }
+}

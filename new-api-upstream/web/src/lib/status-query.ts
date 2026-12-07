@@ -49,7 +49,13 @@ export const STATUS_QUERY_KEY = ['status'] as const
 export const STATUS_STORAGE_KEY = 'status'
 
 /** Status payload shape — loose on purpose; the backend map is open-ended. */
-export type StatusData = Record<string, unknown>
+export type CustomerSupportContacts = Partial<
+  Record<'qq' | 'wechat' | 'telegram', string>
+>
+
+export type StatusData = Record<string, unknown> & {
+  customer_support?: CustomerSupportContacts
+}
 
 /** Coerce a status field to a number, keeping `fallback` for unusable values. */
 function toNumber(value: unknown, fallback: number): number {

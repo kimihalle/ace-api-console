@@ -500,6 +500,12 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'option.payment_compliance': 'Confirmed payment compliance',
   'option.reset_ratio': 'Reset model ratios',
   'option.clear_affinity_cache': 'Cleared channel affinity cache',
+  'request_transcript.view': 'Viewed archived request {{request_id}}',
+  'request_transcript.export':
+    'Exported archived request transcripts ({{count}} records)',
+  'request_transcript.cleanup':
+    'Deleted {{count}} archived request transcripts',
+  'request_transcript.settings_update': 'Updated request archive settings',
   // Custom OAuth
   'custom_oauth.create': 'Created a custom OAuth provider',
   'custom_oauth.update': 'Updated a custom OAuth provider',

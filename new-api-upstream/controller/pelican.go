@@ -37,12 +37,12 @@ import (
 )
 
 // Channel parameter overrides still apply, but cannot increase a sample's budget.
-func limitPelicanRequestTokens(body []byte) ([]byte, error) {
+func limitPelicanRequestTokens(body []byte, prompt string) ([]byte, error) {
 	var value any
 	if err := common.Unmarshal(body, &value); err != nil {
 		return nil, err
 	}
-	if !forcePelicanPrompt(value) {
+	if !forcePelicanPrompt(value, prompt) {
 		return nil, errors.New("unsupported_sample_request")
 	}
 	limited, err := capPelicanTokenFields(value)
@@ -55,7 +55,7 @@ func limitPelicanRequestTokens(body []byte) ([]byte, error) {
 	return common.Marshal(value)
 }
 
-func forcePelicanPrompt(value any) bool {
+func forcePelicanPrompt(value any, prompt string) bool {
 	root, ok := value.(map[string]any)
 	if !ok {
 		return false
@@ -65,7 +65,7 @@ func forcePelicanPrompt(value any) bool {
 		for _, item := range messages {
 			message, ok := item.(map[string]any)
 			if ok && message["role"] == "user" {
-				message["content"] = model.PelicanPrompt
+				message["content"] = prompt
 				found = true
 			}
 		}
@@ -76,25 +76,25 @@ func forcePelicanPrompt(value any) bool {
 			if !ok || (content["role"] != nil && content["role"] != "user") {
 				continue
 			}
-			content["parts"] = []any{map[string]any{"text": model.PelicanPrompt}}
+			content["parts"] = []any{map[string]any{"text": prompt}}
 			found = true
 		}
 	}
 	switch input := root["input"].(type) {
 	case string:
-		root["input"] = model.PelicanPrompt
+		root["input"] = prompt
 		found = true
 	case []any:
 		for _, item := range input {
 			message, ok := item.(map[string]any)
 			if ok && message["role"] == "user" {
-				message["content"] = model.PelicanPrompt
+				message["content"] = prompt
 				found = true
 			}
 		}
 	}
 	if _, ok := root["prompt"].(string); ok {
-		root["prompt"] = model.PelicanPrompt
+		root["prompt"] = prompt
 		found = true
 	}
 	return found
@@ -148,13 +148,40 @@ func GetPelicanSettings(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"config": config, "available": catalog, "prompt": model.PelicanPrompt, "prompt_version": model.PelicanPromptVersion, "interval_seconds": 3600}})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"config": config, "available": catalog, "default_prompt": model.PelicanPrompt, "prompt": config.Prompt, "prompt_version": config.PromptVersion(), "interval_seconds": 3600}})
 }
 
 func UpdatePelicanSettings(c *gin.Context) {
-	var config model.PelicanConfig
-	if err := common.DecodeJson(io.LimitReader(c.Request.Body, 32769), &config); err != nil {
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 128<<10))
+	if err != nil {
 		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid pelican configuration"))
+		return
+	}
+	var config model.PelicanConfig
+	if err = common.Unmarshal(body, &config); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid pelican configuration"))
+		return
+	}
+	var input struct {
+		Prompt *string `json:"prompt"`
+	}
+	if err = common.Unmarshal(body, &input); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid pelican configuration"))
+		return
+	}
+	if input.Prompt != nil {
+		config.Prompt = *input.Prompt
+	} else {
+		// Older consoles omit this field when saving other settings.
+		previous, err := model.GetPelicanConfig()
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		config.Prompt = previous.Prompt
+	}
+	if err := config.Validate(); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, err)
 		return
 	}
 	if err := model.SavePelicanConfig(config); err != nil {
@@ -210,7 +237,7 @@ func GetPelicanCatalog(c *gin.Context) {
 			targets = append(targets, gin.H{"group": target.Group, "model": name, "latest": latest})
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"enabled": config.Enabled, "public_enabled": config.PublicEnabled, "targets": targets, "prompt": model.PelicanPrompt, "prompt_version": model.PelicanPromptVersion, "interval_seconds": 3600, "retention_days": config.RetentionDays}})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"enabled": config.Enabled, "public_enabled": config.PublicEnabled, "targets": targets, "prompt": config.Prompt, "prompt_version": config.PromptVersion(), "interval_seconds": 3600, "retention_days": config.RetentionDays}})
 }
 
 func GetPelicanHistory(c *gin.Context) {
@@ -529,12 +556,12 @@ func runPelicanSamplesWithRetry(ctx context.Context, report func(int, int), retr
 				continue
 			}
 			now := time.Now()
-			sample, claimed, err := model.ClaimPelicanSample(target.Group, name, now)
+			sample, claimed, err := model.ClaimPelicanSample(target.Group, name, now, live.PromptVersion())
 			if err != nil {
 				return err
 			}
 			if !claimed && retryRequestedAt > 0 {
-				sample, claimed, err = model.RetryFailedPelicanSample(target.Group, name, now, retryRequestedAt)
+				sample, claimed, err = model.RetryFailedPelicanSample(target.Group, name, now, retryRequestedAt, live.PromptVersion())
 				if err != nil {
 					return err
 				}
@@ -547,7 +574,7 @@ func runPelicanSamplesWithRetry(ctx context.Context, report func(int, int), retr
 					requestCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 					// Long illustrations can exceed a provider's non-stream timeout.
 					stream := channel.Type == constant.ChannelTypeOpenAI || shouldUseStreamForAutomaticChannelTest(channel)
-					result := testChannelWithSample(requestCtx, channel, userID, name, "", stream, &channelTestSampleOptions{Group: target.Group})
+					result := testChannelWithSample(requestCtx, channel, userID, name, "", stream, &channelTestSampleOptions{Group: target.Group, Prompt: live.Prompt})
 					svg, code = pelicanSampleOutput(requestCtx, result, stream)
 					cancel()
 				} else {

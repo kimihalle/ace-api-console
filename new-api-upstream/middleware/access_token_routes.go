@@ -81,6 +81,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/passkey/verify/finish":         accessTokenAnyRule,
 	"DELETE /api/user/passkey":                     accessTokenScopeRule("account_security:write"),
 	"GET /api/user/aff":                            accessTokenScopeRule("wallet:read"),
+	"GET /api/user/promotion":                      accessTokenScopeRule("wallet:read"),
+	"GET /api/user/promotion/referrals":            accessTokenSessionRule,
 	"GET /api/user/topup/info":                     accessTokenScopeRule("wallet:read"),
 	"GET /api/user/topup/self":                     accessTokenScopeRule("wallet:read"),
 	"POST /api/user/topup":                         accessTokenScopeRule("wallet:write"),
@@ -151,6 +153,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/option/passkey/domains":                            accessTokenScopeRule("option:write"),
 	"GET /api/option/model_pricing":                              accessTokenScopeRule("option:read"),
 	"PATCH /api/option/model_pricing":                            accessTokenScopeRule("option:write"),
+	"POST /api/option/logo":                                      accessTokenScopeRule("option:write"),
 	"POST /api/option/model_pricing/convert":                     accessTokenScopeRule("option:read"),
 	"POST /api/option/model_pricing/preview":                     accessTokenScopeRule("option:read"),
 	"POST /api/option/payment_compliance":                        accessTokenSessionRule,
@@ -237,6 +240,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/log/":                             accessTokenScopeRule("log:read"),
 	"GET /api/log/stat":                         accessTokenScopeRule("log:read"),
 	"GET /api/log/self/stat":                    accessTokenScopeRule("usage:read"),
+	"GET /api/log/self/token-summary":           accessTokenScopeRule("usage:read"),
 	"GET /api/log/channel_affinity_usage_cache": accessTokenScopeRule("log:read"),
 	"GET /api/log/search":                       accessTokenScopeRule("log:read"),
 	"GET /api/log/self":                         accessTokenScopeRule("usage:read"),
@@ -311,7 +315,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 var imageStudioAccessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/image-studio/self":                    accessTokenSessionRule,
 	"GET /api/image-studio/self":                     accessTokenSessionRule,
-	"GET /api/image-studio/self/:id/:index":           accessTokenSessionRule,
+	"GET /api/image-studio/self/:id/:index":          accessTokenSessionRule,
 	"GET /api/image-studio/admin/:request_id/:index": accessTokenSessionRule,
 }
 

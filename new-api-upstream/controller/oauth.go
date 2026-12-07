@@ -513,9 +513,18 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 
 	// Handle affiliate code
 	inviterId := 0
+	inviterTierID := 0
 	if affiliateCode != "" {
-		inviterId, _ = model.GetUserIdByAffCode(affiliateCode)
+		inviter, tier, err := model.GetInviterByAffCode(affiliateCode)
+		if err != nil {
+			return nil, nil, err
+		}
+		inviterId = inviter.Id
+		if tier != nil {
+			inviterTierID = tier.Id
+		}
 	}
+	user.InviterTierID = inviterTierID
 
 	// Use transaction to ensure user creation and OAuth binding are atomic
 	if genericProvider, ok := provider.(*oauth.GenericOAuthProvider); ok {

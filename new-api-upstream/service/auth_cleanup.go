@@ -52,4 +52,9 @@ func cleanupAuthArtifacts() {
 	if err := model.DeleteExpiredUserAccessTokens(accessTokenExpiredBefore); err != nil {
 		common.SysError(common.LogText("failed to delete expired access tokens: %s", err.Error()))
 	}
+	if deleted, err := model.CleanupExpiredRequestTranscripts(now); err != nil {
+		common.SysError(common.LogText("failed to delete expired request transcripts: %s", err.Error()))
+	} else if deleted > 0 {
+		common.SysLog(common.LogText("deleted expired request transcripts: count=%d", deleted))
+	}
 }

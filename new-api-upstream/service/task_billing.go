@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -118,9 +119,37 @@ func taskAdjustFunding(task *model.Task, delta int) error {
 		return model.PostConsumeUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(delta))
 	}
 	if delta > 0 {
-		return model.DecreaseUserQuota(task.UserId, delta, false)
+		allocations, paidQuota, err := model.ReserveGiftQuota(task.UserId, task.Group, delta)
+		if err != nil {
+			return err
+		}
+		if paidQuota > 0 {
+			if err := model.AdjustWalletFunding(task.UserId, paidQuota, nil); err != nil {
+				if refundErr := model.AdjustWalletFunding(task.UserId, 0, allocations); refundErr != nil {
+					return fmt.Errorf("task wallet adjustment failed (%v) and gift rollback failed: %w", err, refundErr)
+				}
+				return err
+			}
+		}
+		task.PrivateData.GiftQuotaAllocations = append(task.PrivateData.GiftQuotaAllocations, allocations...)
+		task.PrivateData.PaidWalletConsumed += paidQuota
+		return nil
 	}
-	return model.IncreaseUserQuota(task.UserId, -delta, false)
+	if len(task.PrivateData.GiftQuotaAllocations) == 0 && task.PrivateData.PaidWalletConsumed == 0 {
+		return model.IncreaseUserQuota(task.UserId, -delta, false)
+	}
+	refund := -delta
+	paidRefund := min(refund, task.PrivateData.PaidWalletConsumed)
+	giftRefunds, remaining := takeGiftQuotaAllocations(task.PrivateData.GiftQuotaAllocations, refund-paidRefund)
+	if remaining > 0 {
+		return errors.New("task funding refund exceeds reserved quota")
+	}
+	if err := model.AdjustWalletFunding(task.UserId, -paidRefund, giftRefunds); err != nil {
+		return err
+	}
+	task.PrivateData.PaidWalletConsumed -= paidRefund
+	task.PrivateData.GiftQuotaAllocations = subtractGiftQuotaAllocations(task.PrivateData.GiftQuotaAllocations, refund-paidRefund)
+	return nil
 }
 
 // taskAdjustTokenQuota 调整任务的令牌额度，delta > 0 表示扣费，delta < 0 表示退还。

@@ -23,6 +23,7 @@ import type { PelicanConfig } from './lib/pelican-schema'
 
 export interface PelicanSettings {
   config: PelicanConfig
+  default_prompt: string
   available: Record<string, string[]>
   prompt: string
   prompt_version: string

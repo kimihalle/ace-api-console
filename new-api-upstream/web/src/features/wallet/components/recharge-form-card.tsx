@@ -34,6 +34,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -232,6 +233,7 @@ export function RechargeFormCard({
                         preset.discount ||
                         topupInfo?.discount?.[preset.value] ||
                         1.0
+                      const bonus = topupInfo?.amount_bonus?.[preset.value] ?? 0
                       const {
                         displayValue,
                         actualPrice,
@@ -259,11 +261,24 @@ export function RechargeFormCard({
                             <div className='text-base font-semibold sm:text-lg'>
                               {formatNumber(displayValue)}
                             </div>
-                            {hasDiscount && (
-                              <div className='text-xs font-medium text-green-600'>
-                                {getDiscountLabel(discount, t)}
-                              </div>
-                            )}
+                            <div className='flex min-w-0 flex-wrap items-center justify-end gap-1'>
+                              {hasDiscount && (
+                                <span className='rounded-full bg-green-500/10 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:text-green-300 sm:text-xs'>
+                                  {getDiscountLabel(discount, t)}
+                                </span>
+                              )}
+                              {bonus > 0 && (
+                                <span className='inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300 sm:text-xs'>
+                                  <Gift className='h-3 w-3' aria-hidden='true' />
+                                  +
+                                  {formatCurrencyFromUSD(bonus, {
+                                    digitsLarge: 2,
+                                    digitsSmall: 2,
+                                    abbreviate: false,
+                                  })}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <div className='text-muted-foreground mt-1.5 w-full text-xs sm:mt-2'>
                             {hasDiscount && savedAmount > 0 ? (
@@ -321,6 +336,23 @@ export function RechargeFormCard({
                     )}
                   </div>
                 </div>
+                {(topupInfo?.amount_bonus?.[topupAmount] ?? 0) > 0 && (
+                  <div className='flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300'>
+                    <Gift className='h-3.5 w-3.5 shrink-0' aria-hidden='true' />
+                    <span>
+                      {t('Recharge bonus: {{amount}}', {
+                        amount: formatCurrencyFromUSD(
+                          topupInfo?.amount_bonus?.[topupAmount] ?? 0,
+                          {
+                            digitsLarge: 2,
+                            digitsSmall: 2,
+                            abbreviate: false,
+                          }
+                        ),
+                      })}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className='space-y-2.5 sm:space-y-3'>

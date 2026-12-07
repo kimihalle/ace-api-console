@@ -745,3 +745,9 @@ For commercial licensing, please contact support@quantumnous.com
     display: none;
   }
 }
+/* The password field has its own visibility button; suppress Edge's native duplicate. */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
+

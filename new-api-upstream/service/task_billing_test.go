@@ -60,6 +60,10 @@ func TestMain(m *testing.M) {
 		&model.UserSubscription{},
 		&model.SystemTask{},
 		&model.SystemTaskLock{},
+		&model.GiftQuotaGrant{},
+		&model.PromotionSettings{},
+		&model.PromotionTier{},
+		&model.ReferralTopUpReward{},
 	); err != nil {
 		panic("failed to migrate: " + err.Error())
 	}
@@ -84,6 +88,10 @@ func truncate(t *testing.T) {
 		model.DB.Exec("DELETE FROM user_subscriptions")
 		model.DB.Exec("DELETE FROM system_task_locks")
 		model.DB.Exec("DELETE FROM system_tasks")
+		model.DB.Exec("DELETE FROM gift_quota_grants")
+		model.DB.Exec("DELETE FROM promotion_tiers")
+		model.DB.Exec("DELETE FROM referral_top_up_rewards")
+		model.DB.Exec("DELETE FROM promotion_settings")
 	})
 }
 

@@ -19,13 +19,14 @@ import (
 )
 
 type storePayment struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Provider  string `json:"provider"`
-	Money     string `json:"money"`
-	Currency  string `json:"currency"`
-	Quota     int    `json:"quota"`
-	Estimated bool   `json:"estimated"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Provider   string `json:"provider"`
+	Money      string `json:"money"`
+	Currency   string `json:"currency"`
+	Quota      int    `json:"quota"`
+	BonusQuota int    `json:"bonus_quota"`
+	Estimated  bool   `json:"estimated"`
 }
 
 type storeProduct struct {
@@ -63,7 +64,7 @@ func storeProducts(group string) []storeProduct {
 		}
 		seen[id] = true
 		product := storeProduct{ID: id, Amount: int64(amount), Payments: []storePayment{}}
-		quota, err := validateTopUpQuota(int64(amount))
+		_, bonusQuota, quota, err := getTopUpQuotaWithBonus(int64(amount))
 		if err != nil {
 			continue
 		}
@@ -80,28 +81,28 @@ func storeProducts(group string) []storeProduct {
 						continue
 					}
 					seenMethods[kind] = true
-					product.Payments = append(product.Payments, storePayment{ID: "epay:" + kind, Name: method["name"], Provider: "epay", Money: fmt.Sprintf("%.2f", money), Currency: "CNY", Quota: quota})
+					product.Payments = append(product.Payments, storePayment{ID: "epay:" + kind, Name: method["name"], Provider: "epay", Money: fmt.Sprintf("%.2f", money), Currency: "CNY", Quota: quota, BonusQuota: bonusQuota})
 				}
 			}
 		}
 		if isStripeTopUpEnabled() && int64(amount) >= getStripeMinTopup() && amount <= 10000 {
-			stripeQuota, e := validateCreditedQuota(getStripeCreditedQuota(int64(amount), group))
+			_, stripeBonusQuota, stripeQuota, e := getStripeQuotaWithBonus(int64(amount), group)
 			money := getStripePayMoney(float64(amount), group)
 			if e == nil && money > .01 && !math.IsInf(money, 0) && !math.IsNaN(money) {
 				// The configured Stripe Price determines the checkout currency.
-				product.Payments = append(product.Payments, storePayment{ID: "stripe", Name: "Stripe", Provider: "stripe", Money: fmt.Sprintf("%.2f", money), Quota: stripeQuota, Estimated: true})
+				product.Payments = append(product.Payments, storePayment{ID: "stripe", Name: "Stripe", Provider: "stripe", Money: fmt.Sprintf("%.2f", money), Quota: stripeQuota, BonusQuota: stripeBonusQuota, Estimated: true})
 			}
 		}
 		if isWaffoTopUpEnabled() && amount >= setting.WaffoMinTopUp {
 			money := getWaffoPayMoney(float64(amount), group)
 			if money >= .01 && !math.IsInf(money, 0) && !math.IsNaN(money) {
-				product.Payments = append(product.Payments, storePayment{ID: "waffo", Name: "Waffo", Provider: "waffo", Money: formatWaffoAmount(money, getWaffoCurrency()), Currency: getWaffoCurrency(), Quota: quota})
+				product.Payments = append(product.Payments, storePayment{ID: "waffo", Name: "Waffo", Provider: "waffo", Money: formatWaffoAmount(money, getWaffoCurrency()), Currency: getWaffoCurrency(), Quota: quota, BonusQuota: bonusQuota})
 			}
 		}
 		if isWaffoPancakeTopUpEnabled() && amount >= setting.WaffoPancakeMinTopUp {
 			money := getWaffoPancakePayMoney(int64(amount), group)
 			if money >= .01 && !math.IsInf(money, 0) && !math.IsNaN(money) {
-				product.Payments = append(product.Payments, storePayment{ID: "waffo_pancake", Name: "Waffo Pancake", Provider: "waffo_pancake", Money: formatWaffoPancakeAmount(money), Currency: "USD", Quota: quota})
+				product.Payments = append(product.Payments, storePayment{ID: "waffo_pancake", Name: "Waffo Pancake", Provider: "waffo_pancake", Money: formatWaffoPancakeAmount(money), Currency: "USD", Quota: quota, BonusQuota: bonusQuota})
 			}
 		}
 		if len(product.Payments) > 0 {
@@ -187,8 +188,15 @@ func CreateStoreOrder(c *gin.Context) {
 		common.ApiErrorT(c, "Price changed; refresh and confirm the order again")
 		return
 	}
+	if req.Delivery != model.TopUpDeliveryRedemption {
+		if err := model.ValidateTopUpQuotaCapacity(c.GetInt("id"), payment.Quota); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	c.Set("store_delivery_mode", req.Delivery)
 	c.Set("store_quota", payment.Quota)
+	c.Set("store_bonus_quota", payment.BonusQuota)
 	c.Set("store_money", payment.Money)
 	c.Set("store_currency", payment.Currency)
 	payload := gin.H{"amount": product.Amount, "payment_method": payment.Provider}

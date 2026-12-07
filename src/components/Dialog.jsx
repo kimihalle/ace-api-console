@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X } from './icons.jsx';
 import { useLanguage } from '../lib/use-language.js';
 
 export default function Dialog({ title, onClose, children, className = '' }) {

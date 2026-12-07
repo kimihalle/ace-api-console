@@ -5,41 +5,52 @@ import { announcementPreview, announcementState, announcementTransition, sortAnn
 const items = [{ version: 'new', published: '2026-11-07T12:00:00Z' }, { version: 'old', published: '2026-11-06T12:00:00Z' }];
 const sync = (state, overrides = {}) => announcementTransition(state, { type: 'sync', userId: 1, items, read: new Set(), blocked: false, ...overrides });
 
-test('automatic reminders show only the latest unread item, and dismissing does not immediately reopen', () => {
-  const initial = sync(announcementState);
-  assert.equal(initial.mode, 'reminder');
-  assert.equal(initial.selected, 'new');
-  const closed = announcementTransition(initial, { type: 'close' });
-  assert.equal(sync(closed).mode, 'closed');
+test('only the latest unread is prompted: opening sets no read receipt and closing does not show the rest of the batch', () => {
+  const read = new Set();
+  const opened = sync(announcementState, { read });
+  assert.equal(opened.selected, 'new');
+  assert.equal(read.size, 0);
+  assert.equal(sync(announcementState, { read: new Set(['new']) }).selected, 'old');
+  const closed = announcementTransition(opened, { type: 'close' });
+  assert.equal(sync(closed, { read }).selected, null);
   const updated = sync(closed, { items: [{ version: 'edited' }, ...items] });
-  assert.equal(updated.mode, 'reminder');
   assert.equal(updated.selected, 'edited');
 });
 
-test('manual viewing opens the list and never changes read records or repeats a reminder on close', () => {
+test('inbox visits suppress all versions offered there, without marking them read or suppressing the next publication', () => {
   const read = new Set(['old']);
-  const state = announcementTransition(sync(announcementState, { read }), { type: 'list', userId: 1, items });
-  assert.equal(state.mode, 'list');
-  const detail = announcementTransition(state, { type: 'detail', version: 'new' });
-  assert.equal(detail.mode, 'detail');
-  assert.equal(detail.selected, 'new');
-  const back = announcementTransition(detail, { type: 'list', userId: 1, items });
-  assert.equal(back.selected, null);
-  assert.equal(sync(announcementTransition(back, { type: 'close' }), { read }).mode, 'closed');
+  const visited = sync(sync(announcementState, { blocked: true }), { inboxActive: true, read });
+  assert.equal(visited.selected, null);
+  assert.equal(sync(visited, { read }).selected, null);
+  const arrivals = [{ version: 'next' }, ...items];
+  const refreshed = sync(visited, { inboxActive: true, read, items: arrivals });
+  assert.equal(refreshed.selected, null);
+  assert.equal(sync(refreshed, { items: arrivals, read }).selected, null);
   assert.deepEqual([...read], ['old']);
+  assert.equal(sync(refreshed, { items: [{ version: 'after-visit' }, ...arrivals] }).selected, 'after-visit');
+  assert.equal(sync(sync(announcementState), { inboxActive: true }).selected, null);
 });
 
-test('blocking, account changes, and deleted announcements do not expose a stale detail', () => {
-  assert.equal(sync(announcementState, { blocked: true }).mode, 'closed');
-  assert.equal(sync(announcementState, { read: new Set(['new', 'old']) }).mode, 'closed');
-  const initial = sync(announcementState);
-  assert.equal(sync(initial, { items: [items[1]] }).mode, 'list');
-  assert.equal(sync(initial, { items: [] }).mode, 'closed');
-  const signedOut = sync(initial, { userId: null });
-  assert.equal(signedOut.mode, 'closed');
+test('blocked pages defer reminders; removed and externally read entries do not remain selected', () => {
+  const deferred = sync(announcementState, { blocked: true });
+  assert.equal(deferred.selected, null);
+  const initial = sync(deferred);
+  assert.equal(initial.selected, 'new');
+  assert.equal(sync(initial, { items: [items[1]] }).selected, null);
+  assert.equal(sync(initial, { items: [] }).selected, null);
+  assert.equal(sync(initial, { read: new Set(['new']) }).selected, null);
+  assert.equal(sync(announcementState, { read: new Set(['new', 'old']) }).selected, null);
+});
+
+test('switching users resets prompt history without revealing a stale notice', () => {
+  const visited = sync(announcementState, { inboxActive: true });
+  const signedOut = sync(visited, { userId: null });
+  assert.equal(signedOut.selected, null);
   assert.equal(signedOut.userId, null);
-  assert.equal(sync(initial, { userId: 2 }).userId, 2);
-  assert.equal(sync(initial, { userId: 2, read: new Set(['new', 'old']) }).mode, 'closed');
+  const switched = sync(visited, { userId: 2 });
+  assert.equal(switched.userId, 2);
+  assert.equal(switched.selected, 'new');
+  assert.equal(sync(switched, { userId: 1, read: new Set(['new', 'old']) }).selected, null);
 });
 
 test('dated notices are newest first, undated legacy Notice stays accessible without mutating input', () => {

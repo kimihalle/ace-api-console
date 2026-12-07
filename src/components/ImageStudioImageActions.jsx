@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Eye, LoaderCircle } from 'lucide-react';
+import { Download, Eye, LoaderCircle } from './icons.jsx';
 import { downloadStudioImage } from '../lib/image-studio-download.js';
 import { t } from '../lib/i18n.js';
 

@@ -27,7 +27,7 @@ async function parseResponse(response, unwrapData = true, responseType) {
   return unwrapData ? unwrap(body) : body;
 }
 
-async function encryptPassword(password) {
+export async function encryptPassword(password) {
   const keyData = await request('/user/login/encryption-key', { auth: false });
   if (!keyData?.kid || !keyData?.public_key) throw new Error(t("服务端未提供密码加密公钥"));
   const pem = keyData.public_key.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/g, '');
@@ -198,6 +198,12 @@ export function clearAccessToken() {
   accessToken = null;
 }
 
+// Account-security operations can rotate the current browser session. Keep
+// the bearer returned by those mutations in sync before the next API call.
+export function acceptAuthRotation(bundle) {
+  if (typeof bundle?.access_token === 'string' && bundle.access_token) accessToken = bundle.access_token;
+}
+
 export function apiBaseLabel() {
   return API_ROOT || (typeof window !== 'undefined' ? window.location.origin : '');
 }
@@ -216,6 +222,25 @@ export async function generateImage(secret, payload, signal) {
   return { data: result, requestId: response.headers.get('X-Oneapi-Request-Id') || '' };
 }
 
+export async function editImage(secret, payload, image, signal) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(payload || {})) {
+    if (value !== undefined && value !== null) form.append(name, String(value));
+  }
+  form.append('image', image, image.name || 'reference.png');
+  const response = await fetch(`${API_ROOT}/v1/images/edits`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${secret}`, 'X-Ace-Image-Studio': '1' },
+    body: form,
+    signal,
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.error) {
+    throw new Error(result?.error?.message || result?.message || `图片编辑失败 (${response.status})`);
+  }
+  return { data: result, requestId: response.headers.get('X-Oneapi-Request-Id') || '' };
+}
+
 export function newApiConsoleUrl() {
   const consoleRoot = ADMIN_CONSOLE_URL || API_ROOT || (typeof window !== 'undefined' ? window.location.origin : '');
   return consoleRoot ? `${consoleRoot.replace(/\/$/, '')}/newapi-admin/users` : '';
@@ -229,6 +254,9 @@ export const newApi = {
   restoreSession,
   currentUser: () => request('/user/self'),
   affiliateCode: () => request('/user/aff'),
+  giftWallet: () => request('/user/gift-wallet', { cache: 'no-store' }),
+  promotion: () => request('/user/promotion', { cache: 'no-store' }),
+  promotionReferrals: (page = 1, size = 10) => request(`/user/promotion/referrals?p=${page}&page_size=${size}`, { cache: 'no-store' }),
   transferAffiliate: (quota) => request('/user/aff_transfer', { method: 'POST', body: JSON.stringify({ quota }) }),
   userModels: () => request('/user/models'),
   pricing: () => request('/pricing', { unwrapData: false, cache: 'no-store' }),
@@ -247,8 +275,10 @@ export const newApi = {
   tokenKey: (id) => request(`/token/${tokenId(id)}/key`, { method: 'POST' }),
   tokenKeys: (ids) => request('/token/batch/keys', { method: 'POST', body: JSON.stringify({ ids: ids.map(tokenId) }) }),
   usageStats: (query = '') => request(`/log/self/stat${query}`),
+  usageTokenSummary: (query = '', signal) => request(`/log/self/token-summary${query}`, { signal, cache: 'no-store' }),
   usageTrend: (query = '', signal) => request(`/data/self${query}`, { signal }),
   usageLogs: (query = '') => request(`/log/self${query}`),
+  auditLogs: (query = '', signal) => request(`/audit/self${query}`, { signal }),
   exportUsageLogs: (query = '') => request(`/log/self/export${query}`, { unwrapData: false }),
   topUpInfo: () => request('/user/topup/info'),
   storeCatalog: (signal) => request('/user/store/catalog', { signal }),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { KeyRound, ShieldCheck } from './icons.jsx';
 import { t } from '../lib/i18n.js';
 import { consoleReturnPath } from '../lib/routes.js';
 import { getReferralCode } from '../lib/referrals.js';
@@ -52,7 +52,6 @@ export default function AlternativeLogin({ status, disabled, beforeLogin, onResu
   }
 
   return <section className="auth-alternatives" aria-label={t('其他登录方式')}>
-    <div className="auth-alternatives-label"><span>{t(challenge ? '或使用通行密钥验证' : '其他登录方式')}</span></div>
     <div className="auth-provider-grid">{providers.map((provider) => <button className="auth-provider-button" type="button" data-provider={provider.slug} disabled={disabled || busy} onClick={() => start(provider)} key={provider.slug}>{provider.kind === 'passkey' ? <KeyRound size={16} /> : <ShieldCheck size={16} />}<span>{busy ? t('处理中…') : t('使用 {name} 登录', { name: provider.name })}</span></button>)}</div>
     {providers.some((item) => item.kind === 'passkey') && status?.passkey_rp_ids?.length > 1 && <label className="auth-rp-select">{t('通行密钥域名')}<select className="field-control" value={rpID} disabled={busy || disabled} onChange={(event) => setRPID(event.target.value)}><option value="">{t('使用默认域名')}</option>{status.passkey_rp_ids.map((id) => <option value={id} key={id}>{id}</option>)}</select></label>}
     {wechatOpen && status?.wechat_login && <form className="auth-wechat-panel" onSubmit={(event) => { event.preventDefault(); start(providers.find((item) => item.kind === 'wechat')); }}>

@@ -20,6 +20,8 @@ export function usageFilterQuery(range = '24h', filters = {}, now = new Date()) 
     finish = Math.min(end, Math.floor(dates[1].getTime() / 1000) - 1);
   }
   const params = new URLSearchParams({ start_timestamp: String(start), end_timestamp: String(finish) });
+  if (filters.requestId?.trim()) params.set('request_id', filters.requestId.trim());
+  if (filters.tokenName?.trim()) params.set('token_name', filters.tokenName.trim());
   if (filters.model?.trim()) params.set('model_name', filters.model.trim());
   if (filters.group?.trim()) params.set('group', filters.group.trim());
   if (filters.status === 'success') params.set('type', '2');

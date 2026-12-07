@@ -11,6 +11,7 @@ test('language switching updates copy, valid Intl locales, CSV and configured la
   assert.equal(t('仪表盘'), 'Dashboard');
   assert.equal(t('{count} 个模型', { count: 12 }), '12 models');
   assert.equal(t('第 {page} / {pages} 页', { page: 2, pages: 3 }), 'Page 2 of 3');
+  assert.equal(t('未来 7 天将过期 {amount} · 最近到期 {date}', { amount: '$2.00', date: 'Dec 8, 2026' }), 'Expiring in the next 7 days: $2.00 · next expiry Dec 8, 2026');
   assert.equal(usageColumns.map((column) => t(column))[0], 'Time');
   assert.equal(usageCsvRow({ type: 2 }, {}).at(-1), 'Succeeded');
   assert.deepEqual(availableMarketGroups({ default: 'Default group', custom: '自定义运营分组' }, { default: 1, custom: 0.5 }), [
@@ -25,6 +26,7 @@ test('language switching updates copy, valid Intl locales, CSV and configured la
   assert.equal(formatDuration({ duration_unit: 'month', duration_value: 2 }), '2 月');
   assert.equal(t('Dashboard'), '仪表盘');
   assert.equal(t('第 {page} / {pages} 页', { page: 2, pages: 3 }), '第 2 / 3 页');
+  assert.equal(t('未来 7 天将过期 {amount} · 最近到期 {date}', { amount: '$2.00', date: '2026/12/08' }), '未来 7 天将过期 $2.00 · 最近到期 2026/12/08');
 });
 
 test('usage duration header and export follow language changes without changing recorded seconds', () => {
@@ -107,6 +109,37 @@ test('usage summary translations distinguish lifetime spend from the filtered re
     assert.equal(t('总请求数'), 'Total requests');
     assert.equal(t('平均耗时'), 'Average duration');
     assert.equal(t('当前筛选范围'), 'Current filters');
+  } finally {
+    setLanguage(previous);
+  }
+});
+
+test('daily check-in labels and rewards follow the selected language', () => {
+  const previous = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(t('每日签到'), 'Daily check-in');
+    assert.equal(t('签到可随机领取 {v0}–{v1}', { v0: '$0.01', v1: '$0.10' }), 'Check in for a random reward of $0.01–$0.10');
+    assert.equal(t('签到成功，获得 {v0}', { v0: '$0.05' }), 'Check-in complete · received $0.05');
+    setLanguage('zh');
+    assert.equal(t('每日签到'), '每日签到');
+    assert.equal(t('You can only check in once per day'), '每天只能签到一次');
+  } finally {
+    setLanguage(previous);
+  }
+});
+
+test('public landing and account screen copy is localized', () => {
+  const previous = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(t('调用你需要的模型，从一个 API 开始'), 'One API for the models you need');
+    assert.equal(t('模型服务账户'), 'Model service account');
+    assert.equal(t('登录后可查看当前账户可调用的模型和价格。'), 'Sign in to see the models and pricing available to your account.');
+    assert.equal(t('查看调用示例'), 'See an API example');
+    assert.equal(t('连接多种模型。'), 'Connect every model you need.');
+    setLanguage('zh');
+    assert.equal(t('模型服务账户'), '模型服务账户');
   } finally {
     setLanguage(previous);
   }

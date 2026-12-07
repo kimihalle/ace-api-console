@@ -131,6 +131,10 @@ export type PricingData = {
   usable_group: Record<string, { desc: string; ratio: number }>
   supported_endpoint: Record<string, string>
   auto_groups: string[]
+  promotion_enabled?: boolean
+  gift_groups?: string[]
+  trial_tab_name?: string
+  paid_tab_name?: string
 }
 
 export type TokenUnit = 'M' | 'K'

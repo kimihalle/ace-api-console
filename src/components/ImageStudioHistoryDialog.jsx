@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { ImagePlus } from './icons.jsx';
 import Dialog from './Dialog.jsx';
 import ImageStudioImageActions from './ImageStudioImageActions.jsx';
 import ImageStudioPreviewDialog from './ImageStudioPreviewDialog.jsx';

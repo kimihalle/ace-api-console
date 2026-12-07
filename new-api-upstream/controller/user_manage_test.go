@@ -69,7 +69,7 @@ func setupManageUserTestDB(t *testing.T) *gorm.DB {
 			}
 		}
 	})
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.CasbinRule{}, &model.AuthzRole{}, &model.AuthFlow{}, &model.TwoFA{}, &model.PasskeyCredential{}, &model.UserAccessToken{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.CasbinRule{}, &model.AuthzRole{}, &model.AuthFlow{}, &model.TwoFA{}, &model.PasskeyCredential{}, &model.UserAccessToken{}, &model.GiftQuotaGrant{}))
 	require.NoError(t, logDB.AutoMigrate(&model.Log{}, &model.AuditLog{}))
 	versionQuery := "SELECT version()"
 	if dialect == "sqlite" {
@@ -313,6 +313,119 @@ func TestManageUserQuotaRecordsTopupAndAudit(t *testing.T) {
 			assert.Equal(t, "quota-test-request", audits[0].RequestId)
 		})
 	}
+}
+
+func TestManageUserGiftQuotaUsesScopedGrantsAndGiftAudit(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	createQuotaTestOperator(t, db, common.RoleRootUser)
+	user := model.User{Username: "gift-quota-owner", Role: common.RoleCommonUser, AffCode: "gift-quota-owner-aff"}
+	require.NoError(t, db.Create(&user).Error)
+	now := common.GetTimestamp()
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		if err := model.CreateGiftQuotaGrant(tx, user.Id, 100, []string{"default"}, 0, "test", "active-gift"); err != nil {
+			return err
+		}
+		return model.CreateGiftQuotaGrant(tx, user.Id, 200, []string{"default"}, now-1, "test", "expired-gift")
+	}))
+
+	recorder := performManageUserRequest(t, fmt.Sprintf(`{"id":%d,"action":"add_quota","balance_type":"gift","mode":"override","value":30,"groups":["default"]}`, user.Id))
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), `"success":true`)
+	var active, expired model.GiftQuotaGrant
+	require.NoError(t, db.Where("user_id = ? AND source_ref = ?", user.Id, "active-gift").First(&active).Error)
+	require.NoError(t, db.Where("user_id = ? AND source_ref = ?", user.Id, "expired-gift").First(&expired).Error)
+	assert.Equal(t, 30, active.RemainingQuota)
+	assert.Equal(t, 100, active.Amount)
+	assert.Equal(t, 200, expired.RemainingQuota, "expired grant is untouched")
+	assert.Equal(t, 200, expired.Amount)
+	var logs int64
+	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Count(&logs).Error)
+	assert.Zero(t, logs, "gift adjustments should not appear as paid top-up logs")
+	var audits []model.AuditLog
+	require.NoError(t, model.LOG_DB.Find(&audits).Error)
+	require.Len(t, audits, 1)
+	assert.Equal(t, "user.gift_quota_override", audits[0].Action)
+	assert.True(t, audits[0].Success)
+	params, err := common.Marshal(audits[0].Other.Op.Params)
+	require.NoError(t, err)
+	expected, err := common.Marshal(model.AuditFields{
+		"target_user_id": user.Id, "target_username": user.Username, "mode": "override", "requested_quota": 30,
+		"balance_type": "gift", "groups": []string{"default"}, "from": 100, "to": 30,
+	})
+	require.NoError(t, err)
+	assert.JSONEq(t, string(expected), string(params))
+}
+
+func TestManageUserGiftQuotaFailuresAreAuditedWithoutBalanceLogs(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode, reason string
+		value              int
+		groups             []string
+	}{
+		{name: "insufficient", mode: "subtract", value: 101, reason: "insufficient_gift_quota"},
+		{name: "invalid_groups", mode: "add", value: 10, groups: []string{"missing"}, reason: "invalid_gift_groups"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := setupManageUserTestDB(t)
+			createQuotaTestOperator(t, db, common.RoleRootUser)
+			user := model.User{Username: "gift-quota-failure", Role: common.RoleCommonUser, AffCode: "gift-quota-fail-aff"}
+			require.NoError(t, db.Create(&user).Error)
+			require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+				return model.CreateGiftQuotaGrant(tx, user.Id, 100, []string{"default"}, 0, "test", "failure-gift")
+			}))
+			groupsJSON, err := common.Marshal(tc.groups)
+			require.NoError(t, err)
+			body := fmt.Sprintf(`{"id":%d,"action":"add_quota","balance_type":"gift","mode":%q,"value":%d,"groups":%s}`, user.Id, tc.mode, tc.value, groupsJSON)
+			recorder := performManageUserRequest(t, body)
+			assert.Contains(t, recorder.Body.String(), `"success":false`)
+			assert.Equal(t, 100, getControllerGiftRemaining(t, db, user.Id, "failure-gift"))
+			var logs, audits int64
+			require.NoError(t, model.LOG_DB.Model(&model.Log{}).Count(&logs).Error)
+			require.NoError(t, model.LOG_DB.Model(&model.AuditLog{}).Count(&audits).Error)
+			assert.Zero(t, logs)
+			assert.EqualValues(t, 1, audits)
+			var audit model.AuditLog
+			require.NoError(t, model.LOG_DB.First(&audit).Error)
+			assert.Equal(t, "user.gift_quota_"+tc.mode, audit.Action)
+			assert.False(t, audit.Success)
+			params, err := common.Marshal(audit.Other.Op.Params)
+			require.NoError(t, err)
+			assert.Contains(t, string(params), `"balance_type":"gift"`)
+			assert.Contains(t, string(params), `"failure_reason":"`+tc.reason+`"`)
+			assert.Contains(t, string(params), `"groups":`)
+			assert.NotContains(t, string(params), `"from"`)
+			assert.NotContains(t, string(params), `"target_username"`)
+		})
+	}
+}
+
+func getControllerGiftRemaining(t *testing.T, db *gorm.DB, userID int, sourceRef string) int {
+	t.Helper()
+	var grant model.GiftQuotaGrant
+	require.NoError(t, db.Where("user_id = ? AND source_ref = ?", userID, sourceRef).First(&grant).Error)
+	return grant.RemainingQuota
+}
+
+func TestGetUserIncludesAvailableGiftQuotaForEditDrawer(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	user := model.User{Username: "gift-edit-drawer", Role: common.RoleCommonUser, AffCode: "gift-edit-drawer-aff"}
+	require.NoError(t, db.Create(&user).Error)
+	now := common.GetTimestamp()
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		if err := model.CreateGiftQuotaGrant(tx, user.Id, 45, []string{"default"}, 0, "test", "drawer-active"); err != nil {
+			return err
+		}
+		return model.CreateGiftQuotaGrant(tx, user.Id, 90, []string{"default"}, now-1, "test", "drawer-expired")
+	}))
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/user/%d", user.Id), nil)
+	c.Params = gin.Params{{Key: "id", Value: strconv.Itoa(user.Id)}}
+	c.Set("role", common.RoleRootUser)
+	GetUser(c)
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), `"gift_quota_available":45`)
 }
 
 func TestManageUserQuotaFailuresDoNotRecordTopup(t *testing.T) {

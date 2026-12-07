@@ -380,6 +380,11 @@ func migrateDB() error {
 		&AuthzRole{},
 		&UserAccessToken{},
 		&ImageStudioRecord{},
+		&RequestTranscript{},
+		&GiftQuotaGrant{},
+		&PromotionSettings{},
+		&PromotionTier{},
+		&ReferralTopUpReward{},
 	)
 	if err != nil {
 		return err

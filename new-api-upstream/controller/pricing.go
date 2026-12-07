@@ -57,6 +57,38 @@ func GetPricing(c *gin.Context) {
 
 	usableGroup = service.GetUserUsableGroups(group)
 	pricing = filterPricingByUsableGroups(pricing, usableGroup)
+	promotionSettings, promotionErr := model.GetPromotionSettings()
+	if promotionErr != nil {
+		common.SysLog(common.LogText("failed to read promotion settings for pricing response: %s", promotionErr.Error()))
+	}
+	giftGroups := make([]string, 0)
+	giftOnlyGroups := make([]string, 0)
+	if promotionErr == nil && promotionSettings.Enabled {
+		configuredGroups, giftOnlyErr := model.GetPromotionGiftOnlyGroups()
+		if giftOnlyErr != nil {
+			common.SysLog(common.LogText("failed to read gift-only groups for pricing response: %s", giftOnlyErr.Error()))
+		} else {
+			giftOnlyGroups = configuredGroups
+		}
+	}
+	if promotionErr == nil && promotionSettings.Enabled && exists {
+		giftSummary, giftErr := model.GetGiftQuotaSummary(userId.(int))
+		if giftErr != nil {
+			common.SysLog(common.LogText("failed to read gift wallet for pricing response: %s", giftErr.Error()))
+		} else {
+			for _, groupName := range model.GetGroupDisplayOrder(usableGroup) {
+				if groupName == "auto" {
+					continue
+				}
+				for _, eligibleGroup := range giftSummary.EligibleGroups {
+					if groupName == eligibleGroup {
+						giftGroups = append(giftGroups, groupName)
+						break
+					}
+				}
+			}
+		}
+	}
 	// check groupRatio contains usableGroup
 	for group := range ratio_setting.GetGroupRatioCopy() {
 		if _, ok := usableGroup[group]; !ok {
@@ -73,6 +105,11 @@ func GetPricing(c *gin.Context) {
 		"group_display_order": model.GetGroupDisplayOrder(usableGroup),
 		"supported_endpoint":  model.GetSupportedEndpointMap(),
 		"auto_groups":         service.GetUserAutoGroup(group),
+		"promotion_enabled":   promotionErr == nil && promotionSettings.Enabled,
+		"gift_groups":         giftGroups,
+		"gift_only_groups":    giftOnlyGroups,
+		"trial_tab_name":      promotionSettings.TrialTabName,
+		"paid_tab_name":       promotionSettings.PaidTabName,
 		"pricing_version":     "a42d372ccf0b5dd13ecf71203521f9d2",
 	})
 }

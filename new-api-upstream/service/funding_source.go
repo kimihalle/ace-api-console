@@ -2,8 +2,10 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 )
 
@@ -34,7 +36,9 @@ var ErrInsufficientWalletQuota = errors.New("wallet quota insufficient")
 
 type WalletFunding struct {
 	userId   int
-	consumed int // 实际预扣的用户额度
+	group    string
+	consumed int // paid-wallet portion of the reserved quota
+	gifts    []common.GiftQuotaAllocation
 }
 
 func (w *WalletFunding) Source() string { return BillingSourceWallet }
@@ -43,14 +47,34 @@ func (w *WalletFunding) PreConsume(amount int) error {
 	if amount <= 0 {
 		return nil
 	}
-	reserved, err := model.TryReserveUserQuota(w.userId, amount)
+	return w.reserve(amount, true)
+}
+
+func (w *WalletFunding) reserve(amount int, requireAvailable bool) error {
+	allocations, paidQuota, err := model.ReserveGiftQuota(w.userId, w.group, amount)
 	if err != nil {
 		return err
 	}
-	if !reserved {
-		return ErrInsufficientWalletQuota
+	if paidQuota > 0 {
+		if requireAvailable {
+			reserved, reserveErr := model.TryReserveUserQuota(w.userId, paidQuota)
+			if reserveErr != nil {
+				err = reserveErr
+			} else if !reserved {
+				err = ErrInsufficientWalletQuota
+			}
+		} else {
+			err = model.AdjustWalletFunding(w.userId, paidQuota, nil)
+		}
 	}
-	w.consumed = amount
+	if err != nil {
+		if refundErr := model.AdjustWalletFunding(w.userId, 0, allocations); refundErr != nil {
+			return fmt.Errorf("wallet reserve failed (%v) and gift rollback failed: %w", err, refundErr)
+		}
+		return err
+	}
+	w.consumed += paidQuota
+	w.gifts = append(w.gifts, allocations...)
 	return nil
 }
 
@@ -59,18 +83,63 @@ func (w *WalletFunding) Settle(delta int) error {
 		return nil
 	}
 	if delta > 0 {
-		return model.DecreaseUserQuota(w.userId, delta, false)
+		return w.reserve(delta, false)
 	}
-	return model.IncreaseUserQuota(w.userId, -delta, false)
+	refund := -delta
+	paidRefund := min(refund, w.consumed)
+	giftRefund := refund - paidRefund
+	allocations, remaining := takeGiftQuotaAllocations(w.gifts, giftRefund)
+	if remaining > 0 {
+		return errors.New("wallet settlement refund exceeds reserved quota")
+	}
+	if err := model.AdjustWalletFunding(w.userId, -paidRefund, allocations); err != nil {
+		return err
+	}
+	w.consumed -= paidRefund
+	w.gifts = subtractGiftQuotaAllocations(w.gifts, giftRefund)
+	return nil
 }
 
 func (w *WalletFunding) Refund() error {
-	if w.consumed <= 0 {
+	if w.consumed <= 0 && len(w.gifts) == 0 {
 		return nil
 	}
-	// IncreaseUserQuota 是 quota += N 的非幂等操作，不能重试，否则会多退额度。
-	// 订阅的 RefundSubscriptionPreConsume 有 requestId 幂等保护所以可以重试。
-	return model.IncreaseUserQuota(w.userId, w.consumed, false)
+	if err := model.AdjustWalletFunding(w.userId, -w.consumed, w.gifts); err != nil {
+		return err
+	}
+	w.consumed = 0
+	w.gifts = nil
+	return nil
+}
+
+func takeGiftQuotaAllocations(allocations []common.GiftQuotaAllocation, quota int) ([]common.GiftQuotaAllocation, int) {
+	refunds := make([]common.GiftQuotaAllocation, 0)
+	remaining := quota
+	for i := len(allocations) - 1; i >= 0 && remaining > 0; i-- {
+		if allocations[i].Quota <= 0 || allocations[i].GrantID <= 0 {
+			continue
+		}
+		amount := min(remaining, allocations[i].Quota)
+		refunds = append(refunds, common.GiftQuotaAllocation{GrantID: allocations[i].GrantID, Quota: amount})
+		remaining -= amount
+	}
+	return refunds, remaining
+}
+
+func subtractGiftQuotaAllocations(allocations []common.GiftQuotaAllocation, quota int) []common.GiftQuotaAllocation {
+	remaining := quota
+	for i := len(allocations) - 1; i >= 0 && remaining > 0; i-- {
+		amount := min(remaining, allocations[i].Quota)
+		allocations[i].Quota -= amount
+		remaining -= amount
+	}
+	result := allocations[:0]
+	for _, allocation := range allocations {
+		if allocation.Quota > 0 {
+			result = append(result, allocation)
+		}
+	}
+	return result
 }
 
 // ---------------------------------------------------------------------------

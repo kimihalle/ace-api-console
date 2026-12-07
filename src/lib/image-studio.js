@@ -1,3 +1,9 @@
+export const imageSizePresets = [
+  '256x256', '512x512', '768x768', '1024x1024', '2048x2048',
+  '1536x1024', '2048x1536', '1024x1536', '1536x2048',
+  '1792x1024', '1024x1792', '1536x864', '864x1536', '1344x768', '768x1344',
+];
+
 export function imageModels(models) {
   return (models || []).filter((model) => model.pricing?.supported_endpoint_types?.includes('image-generation'));
 }

@@ -1,0 +1,275 @@
+/* Dark surfaces for the model directory and creative tools. The main theme
+   tokens are owned by the console shell; local legacy tokens are bridged here. */
+.console-shell[data-theme="dark"] .model-marketplace {
+  --mp-line: var(--theme-line);
+  --mp-muted: var(--theme-muted);
+  --mp-ink: var(--theme-text);
+  --mp-paper: var(--theme-surface);
+  --mp-soft: var(--theme-raised);
+  --mp-coral: var(--theme-accent);
+  --mp-coral-deep: var(--theme-accent);
+  color: var(--theme-text);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-page-intro h1, .mp-side-heading h2, .mp-route-detail h2,
+  .mp-route-overview, .mp-routes-heading h2, .mp-group-name, .mp-detail-title h2, .mp-count-pill,
+  .mp-model-count, .mp-catalog-foot strong, .mp-credit > strong) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-page-intro p, .mp-side-heading > span, .mp-balance-hint,
+  .mp-group-count, .mp-sidebar-empty, .mp-credit > span, .mp-credit > small, .mp-catalog-foot,
+  .mp-model-count, .mp-balance-note, .mp-filter-label, .mp-route-copy small, .mp-provider-count,
+  .mp-routes-heading > span) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-balance-note, .mp-filters, .mp-sidebar, .mp-catalog) {
+  border-color: var(--theme-line);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-note { background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-note strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-filter-row + .mp-filter-row, .mp-sidebar-section + .mp-sidebar-section,
+  .mp-sidebar-section + .mp-sidebar-balance, .mp-sidebar-balance + .mp-sidebar-section) { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-filter-chip, .mp-vendor-chip) {
+  border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-filter-chip, .mp-vendor-chip) > span:last-child {
+  color: var(--theme-muted); background: var(--theme-bg);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-filter-chip:hover, .mp-vendor-chip:hover) {
+  border-color: color-mix(in srgb, var(--theme-accent) 55%, var(--theme-line));
+  color: var(--theme-accent); background: var(--theme-hover);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-filter-chip.selected, .mp-vendor-chip.selected) {
+  border-color: color-mix(in srgb, var(--theme-accent) 48%, var(--theme-line));
+  color: var(--theme-accent); background: var(--theme-accent-soft); box-shadow: none;
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-filter-chip.selected, .mp-vendor-chip.selected) > span:last-child {
+  color: var(--theme-accent); background: var(--theme-bg);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-tabs { border-color: var(--theme-line); background: var(--theme-bg); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-tabs button { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-tabs button:not(.selected):enabled:hover { background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-tabs button.selected {
+  border-color: color-mix(in srgb, var(--theme-accent) 48%, var(--theme-line));
+  color: var(--theme-accent); background: var(--theme-surface);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-balance-icon, .mp-balance-icon.gift) {
+  color: var(--theme-accent); background: var(--theme-accent-soft);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-icon.gift { color: var(--theme-green); background: #20382b; }
+.console-shell[data-theme="dark"] .model-marketplace .mp-balance-copy small { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-side-search, .mp-search) {
+  border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-bg);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-side-search:focus-within,
+.console-shell[data-theme="dark"] .model-marketplace .mp-search:focus-within {
+  border-color: var(--theme-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent) 18%, transparent);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-side-search input, .mp-search input) {
+  color: var(--theme-text); caret-color: var(--theme-accent); background: transparent;
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-side-search, .mp-search) input::placeholder { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-provider, .mp-route) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-provider:hover, .mp-route:hover) { color: var(--theme-text); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-provider.selected, .mp-route.selected) { color: var(--theme-text); background: transparent; }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-provider.selected, .mp-route.selected)::before { background: var(--theme-accent); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-provider-icon, .mp-route-brand) {
+  border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-route-brand-more, .mp-routes-heading > span) {
+  color: var(--theme-muted); background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-route-brand { border-color: var(--theme-bg); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-count-pill, .mp-routes-heading > span) { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-count-pill { color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-credit { border-color: var(--theme-line); background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-kind-tabs, .mp-kind-tab, .mp-view-toggle, .mp-toolbar) { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-view-toggle button { color: var(--theme-muted); background: transparent; }
+.console-shell[data-theme="dark"] .model-marketplace .mp-view-toggle button.selected { color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-kind-tab { color: var(--theme-muted); background: transparent; }
+.console-shell[data-theme="dark"] .model-marketplace .mp-kind-tab.selected {
+  border-color: color-mix(in srgb, var(--theme-accent) 45%, var(--theme-line));
+  color: var(--theme-accent); background: var(--theme-accent-soft);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-model-count { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-catalog-foot { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-empty {
+  border: 1px solid var(--theme-line);
+  color: var(--theme-muted);
+  background: var(--theme-surface);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-empty strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-empty > svg { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-reset {
+  border-color: var(--theme-line);
+  color: var(--theme-accent);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-reset:hover {
+  border-color: var(--theme-accent);
+  background: var(--theme-hover);
+}
+.console-shell[data-theme="dark"] .model-marketplace .model-health { border-color: var(--theme-line); background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.model-health-heading > span, .model-health-heading > small,
+  .health-timeline, .mp-health-axis, .health-tooltip) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace .health-rate.healthy { color: var(--theme-green); background: #20382b; }
+.console-shell[data-theme="dark"] .model-marketplace .health-rate.degraded { color: var(--theme-gold); background: #39311e; }
+.console-shell[data-theme="dark"] .model-marketplace .health-rate.failed { color: var(--theme-red); background: #3a282b; }
+.console-shell[data-theme="dark"] .model-marketplace .health-rate.unknown { color: var(--theme-subtle); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .model-marketplace .health-bar.unknown { background: #454b56; }
+.console-shell[data-theme="dark"] .model-marketplace .health-tooltip { border-color: var(--theme-line); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-route-description p, .mp-credit, .mp-route-copy strong) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-reset, .mp-search button, .mp-side-search button) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mp-search, .mp-side-search) button:is(:hover, :focus-visible) {
+  color: var(--theme-accent); background: var(--theme-hover);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mp-model-count { font-variant-numeric: tabular-nums; }
+
+/* Pricing tables/cards retain colored billing meaning but switch their neutral
+   surfaces and all copy to readable dark values. */
+.console-shell[data-theme="dark"] .model-marketplace .mpr-results {
+  --mpr-line: var(--theme-line);
+  --mpr-rule: #2a2e37;
+  --mpr-paper: var(--theme-surface);
+  --mpr-muted: var(--theme-muted);
+  color: var(--theme-muted);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mpr-list, .mpr-card, .mpr-details) {
+  border-color: var(--theme-line); background: var(--theme-surface);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mpr-list thead th { color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mpr-row > th, .mpr-row > td, .mpr-card-values > div) {
+  border-color: #2a2e37; background: var(--theme-surface); color: var(--theme-muted);
+}
+.console-shell[data-theme="dark"] .model-marketplace :is(.mpr-row:hover > *, .mpr-row.mpr-open > *) { background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-details-row > td { background: var(--theme-bg); }
+.console-shell[data-theme="dark"] .model-marketplace :is(.mpr-name strong, .mpr-price strong, .mpr-meta dd,
+  .mpr-vendor, .mpr-pricing-details > strong, .mpr-pricing-details dd, .mpr-card-values dd) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-tags > span:not(.console-badge) {
+  border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mpr-vendor > [aria-hidden] { border-color: var(--theme-line); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-results .mpr-toggle {
+  border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mpr-results .mpr-toggle:hover {
+  border-color: var(--theme-accent); color: var(--theme-accent); background: var(--theme-hover);
+}
+.console-shell[data-theme="dark"] .model-marketplace .mpr-pricing-details { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-pricing-details dd b { color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-bars i { background: #454b56; }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-bars [data-state="healthy"] { background: var(--theme-green); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-bars [data-state="degraded"] { background: var(--theme-gold); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-bars [data-state="failed"] { background: var(--theme-red); }
+
+/* Image Studio keeps generated and reference images untouched; only controls,
+   metadata, surrounding stages and empty/error states use the dark palette. */
+.console-shell[data-theme="dark"] .image-studio {
+  color: var(--theme-text);
+  --studio-line: var(--theme-line);
+  --studio-surface: var(--theme-surface);
+  --studio-raised: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .image-studio :is(.image-studio-compose, .image-studio-results, .image-studio-output-card, .image-studio-history-item) {
+  border-color: var(--studio-line); background: var(--studio-surface); box-shadow: none;
+}
+.console-shell[data-theme="dark"] .image-studio :is(.image-studio-field, .image-studio-reference-heading, .image-studio-section-head h2,
+  .image-studio-results-head h2, .image-studio-latest-meta strong, .image-studio-history-caption strong, .image-studio-empty strong) {
+  color: var(--theme-text);
+}
+.console-shell[data-theme="dark"] .image-studio :is(.image-studio-reference-heading small, .image-studio-reference-pick > small,
+  .image-studio-reference-name small, .image-studio-output-foot > span, .image-studio-latest-meta, .image-studio-history-caption time,
+  .image-studio-recent h3, .image-studio-empty, .image-studio-record-empty, .image-studio-record-message,
+  .image-studio-detail-meta > span) { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .image-studio :is(.image-studio-prompt textarea, .image-studio-field .model-select__trigger,
+  .image-studio-reference-file, .image-studio-history-link, .image-studio-download-all, .image-studio-output-foot button) {
+  border-color: var(--studio-line); color: var(--theme-text); background: var(--theme-bg);
+}
+.console-shell[data-theme="dark"] .image-studio .image-studio-prompt textarea::placeholder,
+.console-shell[data-theme="dark"] .image-studio .image-studio-prompt small { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .image-studio :is(.image-studio-prompt textarea:focus, .image-studio-field .model-select__trigger:focus-visible) {
+  border-color: var(--theme-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent) 24%, transparent);
+}
+.console-shell[data-theme="dark"] .image-studio .image-studio-reference-pick {
+  border-color: #525967; color: var(--theme-muted); background: var(--theme-bg);
+}
+.console-shell[data-theme="dark"] .image-studio .image-studio-reference-file > img { background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-reference-name { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-count { border-color: var(--studio-line); background: var(--theme-bg); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-count button { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-count button.active {
+  color: var(--theme-accent); background: var(--theme-surface); box-shadow: 0 1px 4px #0006;
+}
+.console-shell[data-theme="dark"] .image-studio :is(.image-studio-history-link, .image-studio-download-all, .image-studio-output-foot button) {
+  border-color: var(--studio-line); color: var(--theme-text); background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .image-studio :is(.image-studio-history-link:hover, .image-studio-download-all:hover:not(:disabled),
+  .image-studio-output-foot button:hover:not(:disabled)) { border-color: var(--theme-accent); color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-clear-link { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-results-head,
+.console-shell[data-theme="dark"] .image-studio .image-studio-latest-head { border-color: var(--studio-line); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-output-image { background: #101319; }
+.console-shell[data-theme="dark"] .image-studio .image-studio-recent { border-color: var(--studio-line); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-recent-item { border-color: var(--studio-line); background: var(--theme-bg); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-recent-item.is-current { border-color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-empty > span { border-color: #454b56; color: var(--theme-subtle); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .image-studio .image-studio-error { border-color: #653b3f; color: var(--theme-red); background: #3a282b; }
+
+/* Pelican browsing/history dialogs: theme the surrounding UI while leaving
+   authored preview iframes/artwork at their original colors for fidelity. */
+.console-shell[data-theme="dark"] .pelican-samples,
+html[data-console-theme="dark"] .pelican-dialog {
+  --border: var(--theme-line);
+  --bg-card: var(--theme-surface);
+  --bg-tertiary: var(--theme-raised);
+  --text-primary: var(--theme-text);
+  --text-secondary: var(--theme-muted);
+  --text-muted: var(--theme-subtle);
+  color: var(--theme-text);
+}
+.console-shell[data-theme="dark"] .pelican-samples :is(.pelican-card, .pelican-work-card, .pelican-display-toggle) {
+  border-color: var(--theme-line); background: var(--theme-surface);
+}
+.console-shell[data-theme="dark"] .pelican-samples :is(.pelican-work-thumbnail, .pelican-work-stage, .pelican-stage-visual) {
+  border-color: var(--theme-line); background: var(--theme-bg);
+}
+.console-shell[data-theme="dark"] .pelican-samples :is(.pelican-work-card-actions, .pelican-work-dialog > .modal-heading) { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .pelican-samples :is(.pelican-work-card-actions button, .pelican-row-navigation button,
+  .pelican-load-earlier, .pelican-stage-navigation button, .pelican-filter-select .model-select__trigger) {
+  border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .pelican-samples :is(.pelican-open-work > span, .pelican-compare-toolbar) {
+  border: 1px solid var(--theme-line); color: var(--theme-text); background: #20232aeb; box-shadow: 0 4px 20px #0004;
+}
+.console-shell[data-theme="dark"] .pelican-samples .pelican-group-icon { color: var(--theme-accent); background: var(--theme-accent-soft); }
+.console-shell[data-theme="dark"] .pelican-samples .pelican-group-badge { color: var(--theme-green); background: #20382b; }
+
+/* Dialog creates a body-level portal, so theme its panels independently from
+   the shell while preserving the route's responsive geometry. */
+html[data-console-theme="dark"] :is(.image-studio-history-dialog, .image-studio-preview-dialog, .pelican-dialog) {
+  color: var(--theme-text); background: var(--theme-surface); border-color: var(--theme-line);
+}
+html[data-console-theme="dark"] :is(.image-studio-history-dialog, .image-studio-preview-dialog, .pelican-dialog) .modal-heading {
+  border-color: var(--theme-line); color: var(--theme-text);
+}
+html[data-console-theme="dark"] :is(.image-studio-history-dialog, .image-studio-preview-dialog, .pelican-dialog) :is(
+  .image-studio-history-item, .image-studio-preview-stage, .image-studio-detail-prompt p, .pelican-history-sidebar,
+  .pelican-history, .pelican-history-item.selected, .pelican-display-toggle, .pelican-display-toggle button[aria-pressed="true"],
+  .pelican-history-stage, .pelican-work-stage, .pelican-comparison-scroll, .pelican-work-card) {
+  border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-raised);
+}
+html[data-console-theme="dark"] :is(.image-studio-history-dialog, .image-studio-preview-dialog, .pelican-dialog) :is(
+  .image-studio-detail-meta, .pelican-work-dialog > .modal-heading, .pelican-history-disclaimer, .pelican-work-card-actions) { border-color: var(--theme-line); }
+html[data-console-theme="dark"] :is(.image-studio-history-dialog, .image-studio-preview-dialog, .pelican-dialog) :is(
+  .image-studio-detail-meta > span, .image-studio-history-caption time, .image-studio-record-empty, .image-studio-record-message,
+  .pelican-history-item, .pelican-history-item:hover, .pelican-history-duration, .pelican-stage-meta, .pelican-work-meta) {
+  color: var(--theme-muted);
+}
+html[data-console-theme="dark"] .image-studio-detail-prompt p { border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-bg); }
+html[data-console-theme="dark"] .image-studio-preview-zoom button,
+html[data-console-theme="dark"] .image-studio-image-actions button,
+html[data-console-theme="dark"] .pelican-stage-navigation button {
+  border-color: var(--theme-line); color: var(--theme-text); background: #232731ed;
+}
+html[data-console-theme="dark"] .pelican-compare-warning { border-color: var(--theme-gold); color: var(--theme-gold); background: #39311e; }
+html[data-console-theme="dark"] .pelican-history-item.selected { border-color: #345b43; background: #20382b; }
+html[data-console-theme="dark"] .pelican-history-selected,
+html[data-console-theme="dark"] .pelican-history-item.success .pelican-history-dot { color: var(--theme-green); background-color: var(--theme-green); }
+html[data-console-theme="dark"] .pelican-history-item.selected .pelican-history-selected { color: var(--theme-green); }
+html[data-console-theme="dark"] .pelican-history-dialog.is-focused .pelican-history-stage { background: var(--theme-surface); }
+

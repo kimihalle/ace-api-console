@@ -1,4 +1,4 @@
-import { Languages } from 'lucide-react';
+import { Languages } from './icons.jsx';
 import { useLanguage } from '../lib/use-language.js';
 import ModelSelect from './ModelSelect.jsx';
 

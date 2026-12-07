@@ -17,10 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import type { TFunction } from 'i18next'
+import { useEffect, useRef, useState } from 'react'
 import type { Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
+import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
@@ -33,6 +36,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
+import { uploadSiteLogo } from '../api'
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
 import {
@@ -50,7 +54,11 @@ const _systemInfoSchema = z.object({
   SystemName: z.string().min(1),
   ServerAddress: z.string().optional(),
   TaskPublicAddress: z.string().refine(isValidTaskPublicAddress),
-  Logo: z.string().url().optional().or(z.literal('')),
+  customer_support_qq: z.string(),
+  customer_support_wechat: z.string(),
+  customer_support_telegram: z.string(),
+  Logo: z.string().optional(),
+  CompactLogo: z.string().optional(),
   Favicon: z.string().url().optional().or(z.literal('')),
   Footer: z.string().optional(),
   About: z.string().optional(),
@@ -75,15 +83,66 @@ function normalizeValue(value: unknown): string {
   return typeof value === 'string' ? value : String(value)
 }
 
+function customerSupportContactSchema(maxLength: number, t: TFunction) {
+  const contactError = {
+    error: () =>
+      t(
+        'Each customer support contact must be a single line with no more than {{max}} characters.',
+        { max: maxLength }
+      ),
+  }
+
+  return z
+    .string()
+    .max(maxLength, contactError)
+    .refine(
+      (value) =>
+        ![...value].some((character) => {
+          const codePoint = character.codePointAt(0) ?? 0
+          return (
+            codePoint < 0x20 ||
+            codePoint === 0x7f ||
+            codePoint === 0x2028 ||
+            codePoint === 0x2029
+          )
+        }),
+      contactError
+    )
+}
+
 export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
+  const logoInputRef = useRef<HTMLInputElement>(null)
+  const compactLogoInputRef = useRef<HTMLInputElement>(null)
+  const [pendingLogo, setPendingLogo] = useState<{
+    file: File
+    url: string
+  } | null>(null)
+  const [pendingCompactLogo, setPendingCompactLogo] = useState<{
+    file: File
+    url: string
+  } | null>(null)
+  useEffect(() => {
+    return () => {
+      if (pendingLogo) URL.revokeObjectURL(pendingLogo.url)
+      if (pendingCompactLogo) URL.revokeObjectURL(pendingCompactLogo.url)
+    }
+  }, [pendingLogo, pendingCompactLogo])
 
   const normalizedDefaults: SystemInfoFormValues = {
     SystemName: normalizeValue(defaultValues.SystemName),
     ServerAddress: normalizeValue(defaultValues.ServerAddress),
     TaskPublicAddress: normalizeValue(defaultValues.TaskPublicAddress),
+    customer_support_qq: normalizeValue(defaultValues.customer_support_qq),
+    customer_support_wechat: normalizeValue(
+      defaultValues.customer_support_wechat
+    ),
+    customer_support_telegram: normalizeValue(
+      defaultValues.customer_support_telegram
+    ),
     Logo: normalizeValue(defaultValues.Logo),
+    CompactLogo: normalizeValue(defaultValues.CompactLogo),
     Favicon: normalizeValue(defaultValues.Favicon),
     Footer: normalizeValue(defaultValues.Footer),
     About: normalizeValue(defaultValues.About),
@@ -108,7 +167,11 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
           'Enter an absolute HTTP(S) URL without credentials, query parameters, or fragments'
         ),
     }),
-    Logo: z.string().url().optional().or(z.literal('')),
+    customer_support_qq: customerSupportContactSchema(64, t),
+    customer_support_wechat: customerSupportContactSchema(128, t),
+    customer_support_telegram: customerSupportContactSchema(256, t),
+    Logo: z.string().optional(),
+    CompactLogo: z.string().optional(),
     Favicon: z.string().url().optional().or(z.literal('')),
     Footer: z.string().optional(),
     About: z.string().optional(),
@@ -130,7 +193,19 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
         SystemInfoFormValues
       >,
       defaultValues: normalizedDefaults,
-      onSubmit: async (_data, changedFields) => {
+      onSubmit: async (data, changedFields) => {
+        if (pendingLogo && changedFields.Logo === pendingLogo.url) {
+          // Persist only the server URL. The settings hook uses data as its reset baseline.
+          data.Logo = await uploadSiteLogo(pendingLogo.file)
+          changedFields.Logo = data.Logo
+        }
+        if (
+          pendingCompactLogo &&
+          changedFields.CompactLogo === pendingCompactLogo.url
+        ) {
+          data.CompactLogo = await uploadSiteLogo(pendingCompactLogo.file)
+          changedFields.CompactLogo = data.CompactLogo
+        }
         for (const [key, value] of Object.entries(changedFields)) {
           let v = normalizeValue(value)
           if (key === 'ServerAddress' || key === 'TaskPublicAddress') {
@@ -141,6 +216,8 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
             value: v,
           })
         }
+        setPendingLogo(null)
+        setPendingCompactLogo(null)
       },
     })
 
@@ -153,7 +230,11 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
           <SettingsForm onSubmit={handleSubmit}>
             <SettingsPageFormActions
               onSave={handleSubmit}
-              onReset={handleReset}
+              onReset={() => {
+                handleReset()
+                setPendingLogo(null)
+                setPendingCompactLogo(null)
+              }}
               isSaving={isSubmitting || updateOption.isPending}
               isResetDisabled={!isDirty}
             />
@@ -171,6 +252,96 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     <FormDescription>
                       {t(
                         'Website name used in browser titles on both the site and admin console'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='CompactLogo'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Collapsed Sidebar Icon')}</FormLabel>
+                    <div className='flex min-w-0 items-center gap-2'>
+                      {field.value && (
+                        <img
+                          src={field.value}
+                          alt=''
+                          className='h-9 w-9 shrink-0 rounded border object-contain p-1'
+                        />
+                      )}
+                      <FormControl>
+                        <Input
+                          type='file'
+                          className='sr-only'
+                          accept='image/png,image/jpeg,image/webp'
+                          name={field.name}
+                          ref={(element) => {
+                            field.ref(element)
+                            compactLogoInputRef.current = element
+                          }}
+                          onBlur={field.onBlur}
+                          disabled={isSubmitting}
+                          aria-label={t('Collapsed Sidebar Icon')}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0]
+                            event.target.value = ''
+                            if (!file) return
+                            if (
+                              file.size === 0 ||
+                              file.size > 2 * 1024 * 1024 ||
+                              (file.type &&
+                                ![
+                                  'image/png',
+                                  'image/jpeg',
+                                  'image/webp',
+                                ].includes(file.type))
+                            ) {
+                              form.setError('CompactLogo', {
+                                message: t(
+                                  'Use a PNG, JPEG or WebP logo up to 2 MB and 2048 × 2048 pixels.'
+                                ),
+                              })
+                              return
+                            }
+                            form.clearErrors('CompactLogo')
+                            const url = URL.createObjectURL(file)
+                            setPendingCompactLogo({ file, url })
+                            field.onChange(url)
+                          }}
+                        />
+                      </FormControl>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        disabled={isSubmitting}
+                        onClick={() => compactLogoInputRef.current?.click()}
+                      >
+                        {t('Upload')}
+                      </Button>
+                      {field.value && (
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            form.clearErrors('CompactLogo')
+                            setPendingCompactLogo(null)
+                            field.onChange('')
+                          }}
+                        >
+                          {t('Remove')}
+                        </Button>
+                      )}
+                    </div>
+                    <FormDescription>
+                      {t(
+                        'Only affects the authenticated console sidebar when collapsed; it does not change the home, login, or registration page logo. When empty, the regular site logo is used. Use a PNG, JPEG or WebP image up to 2 MB and 2048 × 2048 pixels.'
                       )}
                     </FormDescription>
                     <FormMessage />
@@ -224,16 +395,84 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                 name='Logo'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('Logo URL')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t('https://example.com/logo.png')}
-                        {...field}
-                      />
-                    </FormControl>
+                    <FormLabel>{t('Logo')}</FormLabel>
+                    <div className='flex min-w-0 items-center gap-2'>
+                      {field.value && (
+                        <img
+                          src={field.value}
+                          alt=''
+                          className='h-9 w-14 shrink-0 rounded border object-contain p-1'
+                        />
+                      )}
+                      <FormControl>
+                        <Input
+                          type='file'
+                          className='sr-only'
+                          accept='image/png,image/jpeg,image/webp'
+                          name={field.name}
+                          ref={(element) => {
+                            field.ref(element)
+                            logoInputRef.current = element
+                          }}
+                          onBlur={field.onBlur}
+                          disabled={isSubmitting}
+                          aria-label={t('Logo')}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0]
+                            event.target.value = ''
+                            if (!file) return
+                            if (
+                              file.size === 0 ||
+                              file.size > 2 * 1024 * 1024 ||
+                              (file.type &&
+                                ![
+                                  'image/png',
+                                  'image/jpeg',
+                                  'image/webp',
+                                ].includes(file.type))
+                            ) {
+                              form.setError('Logo', {
+                                message: t(
+                                  'Use a PNG, JPEG or WebP logo up to 2 MB and 2048 × 2048 pixels.'
+                                ),
+                              })
+                              return
+                            }
+                            form.clearErrors('Logo')
+                            const url = URL.createObjectURL(file)
+                            setPendingLogo({ file, url })
+                            field.onChange(url)
+                          }}
+                        />
+                      </FormControl>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        disabled={isSubmitting}
+                        onClick={() => logoInputRef.current?.click()}
+                      >
+                        {t('Upload')}
+                      </Button>
+                      {field.value && (
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            form.clearErrors('Logo')
+                            setPendingLogo(null)
+                            field.onChange('')
+                          }}
+                        >
+                          {t('Remove')}
+                        </Button>
+                      )}
+                    </div>
                     <FormDescription>
                       {t(
-                        'Header logo image. When configured, only the logo is displayed without the website name.'
+                        'Use a PNG, JPEG or WebP logo up to 2 MB and 2048 × 2048 pixels.'
                       )}
                     </FormDescription>
                     <FormMessage />
@@ -277,6 +516,82 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormControl>
                     <FormDescription>
                       {t('Link to your documentation site')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <SettingsFormGridItem span='full'>
+                <div className='space-y-1'>
+                  <h3 className='text-base font-semibold'>
+                    {t('Customer Support')}
+                  </h3>
+                  <p className='text-muted-foreground text-sm'>
+                    {t(
+                      'Configure only the channels you support. Non-empty contacts are shown to users.'
+                    )}
+                  </p>
+                </div>
+              </SettingsFormGridItem>
+
+              <FormField
+                control={form.control}
+                name='customer_support_qq'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('QQ')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        maxLength={64}
+                        placeholder={t('QQ number or support account')}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t('Leave blank to hide this contact from users.')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='customer_support_wechat'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('WeChat')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        maxLength={128}
+                        placeholder={t('WeChat ID or phone number')}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t('Leave blank to hide this contact from users.')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='customer_support_telegram'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Telegram')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        maxLength={256}
+                        placeholder={t('@username or https://t.me/username')}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t('Leave blank to hide this contact from users.')}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

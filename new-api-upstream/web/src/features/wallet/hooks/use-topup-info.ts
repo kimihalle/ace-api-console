@@ -165,6 +165,20 @@ function parseDiscountMap(data: unknown): Record<number, number> {
   )
 }
 
+function parseAmountBonusMap(data: unknown): Record<number, number> {
+  const parsed = parseDiscountMap(data)
+  return Object.entries(parsed).reduce<Record<number, number>>(
+    (result, [amount, bonus]) => {
+      const numericAmount = Number(amount)
+      if (Number.isFinite(numericAmount) && numericAmount > 0 && Number.isFinite(bonus) && bonus > 0) {
+        result[numericAmount] = bonus
+      }
+      return result
+    },
+    {}
+  )
+}
+
 export function useTopupInfo() {
   const [topupInfo, setTopupInfo] = useState<TopupInfo | null>(null)
   const [presetAmounts, setPresetAmounts] = useState<PresetAmount[]>([])
@@ -189,6 +203,7 @@ export function useTopupInfo() {
         ),
         amount_options: parseAmountOptions(response.data.amount_options),
         discount: parseDiscountMap(response.data.discount),
+        amount_bonus: parseAmountBonusMap(response.data.amount_bonus),
         creem_products: parseCreemProducts(response.data.creem_products),
         waffo_pay_methods: parseWaffoPayMethods(
           response.data.waffo_pay_methods

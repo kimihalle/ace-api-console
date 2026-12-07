@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bird, Clock3, Code2, Maximize2, Play } from 'lucide-react';
+import { Bird, Clock3 } from './icons.jsx';
 import { loadPelicanDocument } from '../lib/newapi.js';
 import { useLanguage } from '../lib/use-language.js';
 import PelicanPreview from './PelicanPreview.jsx';
@@ -14,12 +14,10 @@ const errorLabels = {
   no_html: '模型未返回 HTML', invalid_html: 'HTML 不完整，请重新检测',
 };
 
-export default function PelicanSamplePreview({ sample, model, replayVersion = 0, onExpand, compact = false, display = 'responsive' }) {
+export default function PelicanSamplePreview({ sample, model, compact = false, display = 'responsive' }) {
   const { t } = useLanguage();
   const [failed, setFailed] = useState(false);
   const [document, setDocument] = useState(null);
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const [revision, setRevision] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const host = useRef(null);
   const [visible, setVisible] = useState(!compact);
@@ -51,13 +49,6 @@ export default function PelicanSamplePreview({ sample, model, replayVersion = 0,
   </div>;
   if (!document) return <div ref={host} className="pelican-placeholder" role="status">{t('正在读取实测记录…')}</div>;
   return <div ref={host} className="pelican-renderer">
-    <PelicanPreview source={document.source} format={document.format} title={t('{model} 生成的鹈鹕骑行图', { model })} revision={`${replayVersion}:${revision}`} display={compact ? 'thumbnail' : display} />
-    {!compact && <div className="pelican-render-tools">
-      <span className="pelican-format"><i />{document.format === 'html' ? t('动态 HTML') : t('历史 SVG')}</span>
-      <button onClick={() => setRevision((n) => n + 1)} title={t('重新播放')} aria-label={t('重新播放')}><Play size={15} /><span>{t('重播')}</span></button>
-      <button aria-expanded={sourceOpen} onClick={() => setSourceOpen((value) => !value)}><Code2 size={15} />{t(sourceOpen ? '收起代码' : '查看代码')}</button>
-      {onExpand && <button onClick={onExpand}><Maximize2 size={15} />{t('放大查看')}</button>}
-    </div>}
-    {sourceOpen && <pre className="pelican-source" tabIndex={0}><code>{document.source}</code></pre>}
+    <PelicanPreview source={document.source} format={document.format} title={t('{model} 生成的鹈鹕骑行图', { model })} display={compact ? 'thumbnail' : display} />
   </div>;
 }

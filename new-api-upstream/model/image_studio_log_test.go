@@ -22,6 +22,8 @@ func TestImageStudioMetadataOnlyMarksStudioImageRequests(t *testing.T) {
 		marked bool
 	}{
 		{name: "studio image", path: "/v1/images/generations", header: "1", marked: true},
+		{name: "studio reference image edit", path: "/v1/images/edits", header: "1", marked: true},
+		{name: "ordinary edit", path: "/v1/images/edits"},
 		{name: "ordinary image", path: "/v1/images/generations"},
 		{name: "other endpoint", path: "/v1/chat/completions", header: "1"},
 	} {

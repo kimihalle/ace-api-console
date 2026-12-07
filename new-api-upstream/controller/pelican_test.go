@@ -112,12 +112,11 @@ func TestPelicanSVGAndVisibleOutput(t *testing.T) {
 		"gemini override":    `{"contents":[{"role":"user","parts":[{"text":"custom"}]}],"generationConfig":{"maxOutputTokens":256}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			fixed, err := limitPelicanRequestTokens([]byte(body))
+			const custom = "管理员自定义提示词"
+			fixed, err := limitPelicanRequestTokens([]byte(body), custom)
 			require.NoError(t, err)
 			var request map[string]any
 			require.NoError(t, common.Unmarshal(fixed, &request))
-			var normalized any = request
-			require.True(t, forcePelicanPrompt(normalized))
 			for key := range map[string]bool{"max_tokens": true, "max_output_tokens": true, "maxOutputTokens": true} {
 				if request[key] != nil {
 					require.Equal(t, float64(8192), request[key])
@@ -125,17 +124,17 @@ func TestPelicanSVGAndVisibleOutput(t *testing.T) {
 			}
 			switch name {
 			case "chat override":
-				require.Equal(t, model.PelicanPrompt, request["messages"].([]any)[1].(map[string]any)["content"])
+				require.Equal(t, custom, request["messages"].([]any)[1].(map[string]any)["content"])
 			case "responses override":
-				require.Equal(t, model.PelicanPrompt, request["input"].([]any)[0].(map[string]any)["content"])
+				require.Equal(t, custom, request["input"].([]any)[0].(map[string]any)["content"])
 			case "gemini override":
-				require.Equal(t, model.PelicanPrompt, request["contents"].([]any)[0].(map[string]any)["parts"].([]any)[0].(map[string]any)["text"])
+				require.Equal(t, custom, request["contents"].([]any)[0].(map[string]any)["parts"].([]any)[0].(map[string]any)["text"])
 			}
 		})
 	}
-	_, err = limitPelicanRequestTokens([]byte(`{"model":"gpt-test","messages":[],"max_tokens":1}`))
+	_, err = limitPelicanRequestTokens([]byte(`{"model":"gpt-test","messages":[],"max_tokens":1}`), model.PelicanPrompt)
 	require.ErrorContains(t, err, "unsupported_sample_request")
-	_, err = limitPelicanRequestTokens([]byte(`{"messages":[{"role":"user","content":"custom"}]}`))
+	_, err = limitPelicanRequestTokens([]byte(`{"messages":[{"role":"user","content":"custom"}]}`), model.PelicanPrompt)
 	require.ErrorContains(t, err, "missing sample output limit", "parameter overrides must not remove the output budget")
 	stream := "data: {\"type\":\"response.output_text.delta\",\"delta\":\"vis\"}\n\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"ible\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"visible\"}]}]}}\n\n"
 	require.Equal(t, "visible", service.PelicanResponseText([]byte(stream), true), "final response must not duplicate stream deltas")
@@ -174,6 +173,23 @@ func TestPelicanHTMLDocumentExtraction(t *testing.T) {
 	require.EqualError(t, err, "no_html")
 	_, err = service.ExtractPelicanHTML(`<html><head></head><body>` + strings.Repeat("x", service.MaxPelicanResponseBytes) + `</body></html>`)
 	require.EqualError(t, err, "output_too_large")
+}
+
+func TestPelicanPromptConfigValidationAndVersion(t *testing.T) {
+	config := model.PelicanConfig{RetentionDays: 7}
+	require.NoError(t, config.Validate())
+	require.Equal(t, model.PelicanPrompt, config.Prompt)
+	defaultVersion := config.PromptVersion()
+
+	config.Prompt = "  第一版\r\n请输出 HTML。  "
+	require.NoError(t, config.Validate())
+	require.Equal(t, "第一版\n请输出 HTML。", config.Prompt)
+	customVersion := config.PromptVersion()
+	require.NotEqual(t, defaultVersion, customVersion)
+	require.Equal(t, customVersion, config.PromptVersion(), "versions remain stable for unchanged prompts")
+
+	config.Prompt = strings.Repeat("鹈", 8001)
+	require.ErrorContains(t, config.Validate(), "8000")
 }
 
 // PELICAN_TEST_DSN is only ever an isolated, disposable test database.
@@ -222,9 +238,38 @@ func TestPelicanPersistenceAndPublicContract(t *testing.T) {
 	defaultConfig, err := model.GetPelicanConfig()
 	require.NoError(t, err)
 	require.False(t, defaultConfig.Enabled)
+	require.Equal(t, model.PelicanPrompt, defaultConfig.Prompt)
+	require.Equal(t, model.PelicanPromptVersion, defaultConfig.PromptVersion())
 	require.NoError(t, db.Create(&model.Channel{Id: 1, Type: constant.ChannelTypeOpenAI, Name: "published", Key: "isolated", BaseURL: common.GetPointer("http://127.0.0.1"), Group: "vip", Models: "gpt-4o-mini", Status: common.ChannelStatusEnabled}).Error)
 	require.NoError(t, db.Create(&model.Ability{Group: "vip", Model: "gpt-4o-mini", ChannelId: 1, Enabled: true}).Error)
 	config := model.PelicanConfig{Enabled: true, PublicEnabled: true, RetentionDays: 7, Targets: []model.PelicanTarget{{Group: "vip", Models: []string{"gpt-4o-mini"}}}}
+	require.NoError(t, model.SavePelicanConfig(config))
+	customPrompt := "管理员保存的机械鹈鹕题目\n请输出完整 HTML。"
+	configured := config
+	configured.Prompt = customPrompt
+	require.NoError(t, model.SavePelicanConfig(configured))
+	settingsEngine := gin.New()
+	settingsEngine.PUT("/settings", UpdatePelicanSettings)
+	settingsEngine.GET("/settings", GetPelicanSettings)
+	legacyBody, err := common.Marshal(map[string]any{
+		"enabled": configured.Enabled, "public_enabled": configured.PublicEnabled,
+		"retention_days": configured.RetentionDays, "targets": configured.Targets,
+	})
+	require.NoError(t, err)
+	saveResponse := httptest.NewRecorder()
+	settingsEngine.ServeHTTP(saveResponse, httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(string(legacyBody))))
+	require.Equal(t, http.StatusOK, saveResponse.Code)
+	settingsResponse := httptest.NewRecorder()
+	settingsEngine.ServeHTTP(settingsResponse, httptest.NewRequest(http.MethodGet, "/settings", nil))
+	var settings struct {
+		Data struct {
+			Config model.PelicanConfig `json:"config"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(settingsResponse.Body.Bytes(), &settings))
+	require.Equal(t, customPrompt, settings.Data.Config.Prompt, "old settings clients must not clear the configured prompt")
+	require.Equal(t, configured.PromptVersion(), settings.Data.Config.PromptVersion())
+	config.Prompt = model.PelicanPrompt
 	require.NoError(t, model.SavePelicanConfig(config))
 	invalid := config
 	invalid.RetentionDays = 31
@@ -235,12 +280,12 @@ func TestPelicanPersistenceAndPublicContract(t *testing.T) {
 	due, err := model.PelicanDue(config, now)
 	require.NoError(t, err)
 	require.True(t, due)
-	sample, claimed, err := model.ClaimPelicanSample("vip", "gpt-4o-mini", now)
+	sample, claimed, err := model.ClaimPelicanSample("vip", "gpt-4o-mini", now, model.PelicanPromptVersion)
 	require.NoError(t, err)
 	require.True(t, claimed)
 	require.NoError(t, db.Model(sample).Update("prompt_version", "pelican-svg-v3").Error)
 	sample.PromptVersion = "pelican-svg-v3"
-	_, claimed, err = model.ClaimPelicanSample("vip", "gpt-4o-mini", now)
+	_, claimed, err = model.ClaimPelicanSample("vip", "gpt-4o-mini", now, model.PelicanPromptVersion)
 	require.NoError(t, err)
 	require.False(t, claimed)
 	due, err = model.PelicanDue(config, now)
@@ -264,24 +309,24 @@ func TestPelicanPersistenceAndPublicContract(t *testing.T) {
 	// or a failure produced after the manual request was queued.
 	retryTime := now.Truncate(time.Hour).Add(2 * time.Minute)
 	requestedAt := retryTime.Add(-30 * time.Second).Unix()
-	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt)
+	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt, sample.PromptVersion)
 	require.NoError(t, err)
 	require.False(t, claimed, "successful samples must never be regenerated")
 	require.NoError(t, model.FinishPelicanSample(sample, "", "upstream_error", 2))
 	require.NoError(t, db.Model(sample).Update("checked_at", retryTime.Add(-time.Minute).Unix()).Error)
-	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt-3600)
+	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt-3600, sample.PromptVersion)
 	require.NoError(t, err)
 	require.False(t, claimed, "stale manual tasks must not retry a new hour")
-	retried, claimed, err := model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt)
+	retried, claimed, err := model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt, sample.PromptVersion)
 	require.NoError(t, err)
 	require.True(t, claimed)
 	require.Equal(t, sample.ID, retried.ID, "a manual retry replaces only the failed hourly attempt")
 	require.Equal(t, "running", retried.Status)
-	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt)
+	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt, sample.PromptVersion)
 	require.NoError(t, err)
 	require.False(t, claimed, "running attempts cannot be reclaimed")
 	require.NoError(t, model.FinishPelicanSample(retried, "", "connection_error", 2))
-	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt)
+	_, claimed, err = model.RetryFailedPelicanSample("vip", "gpt-4o-mini", retryTime, requestedAt, sample.PromptVersion)
 	require.NoError(t, err)
 	require.False(t, claimed, "a task must not retry its own failure")
 	require.NoError(t, model.FinishPelicanSample(retried, testPelicanSVG, "", 345))
@@ -346,7 +391,7 @@ func TestPelicanPersistenceAndPublicContract(t *testing.T) {
 	require.Equal(t, detailedSVG, image.Body.String(), "the published SVG must be preserved; browser execution is restricted by CSP")
 	require.NoError(t, model.FinishPelicanSample(sample, testPelicanSVG, "", 345))
 	for i := 1; i <= 25; i++ {
-		previousSample, claimed, err := model.ClaimPelicanSample("vip", "gpt-4o-mini", now.Add(-time.Duration(i)*time.Hour))
+		previousSample, claimed, err := model.ClaimPelicanSample("vip", "gpt-4o-mini", now.Add(-time.Duration(i)*time.Hour), model.PelicanPromptVersion)
 		require.NoError(t, err)
 		require.True(t, claimed)
 		require.NoError(t, model.FinishPelicanSample(previousSample, "", "upstream_error", 1))
@@ -358,7 +403,7 @@ func TestPelicanPersistenceAndPublicContract(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, older, 2)
 	require.Less(t, older[0].Hour, rows[23].Hour)
-	oldSample, _, err := model.ClaimPelicanSample("vip", "gpt-4o-mini", now.Add(-8*24*time.Hour))
+	oldSample, _, err := model.ClaimPelicanSample("vip", "gpt-4o-mini", now.Add(-8*24*time.Hour), model.PelicanPromptVersion)
 	require.NoError(t, err)
 	require.NoError(t, model.CleanupPelicanSamples(now, 7))
 	var n int64
@@ -500,7 +545,9 @@ func TestPelicanPersistenceAndPublicContract(t *testing.T) {
 		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 		saved, err := model.GetPelicanConfig()
 		require.NoError(t, err)
-		assert.Equal(t, selected, saved, "a retained stale selection must not block unchecking another group")
+		expected := selected
+		expected.Prompt = model.PelicanPrompt
+		assert.Equal(t, expected, saved, "a retained stale selection must not block unchecking another group")
 		var public struct {
 			Data struct {
 				Targets []struct{ Group, Model string }
@@ -562,6 +609,7 @@ func TestPelicanRunsThroughConfiguredGroupWithoutAffectingHealthOrWallet(t *test
 	require.NoError(t, i18n.Init())
 	withTieredBillingConfig(t, map[string]string{}, map[string]string{})
 	const modelName = "pelican-unpriced-model"
+	const customPrompt = "自定义动画题目\n只输出 HTML。"
 	previous, previousLog := model.DB, model.LOG_DB
 	previousRedis, previousLogEnabled := common.RedisEnabled, common.LogConsumeEnabled
 	previousStreamingTimeout := constant.StreamingTimeout
@@ -584,7 +632,7 @@ func TestPelicanRunsThroughConfiguredGroupWithoutAffectingHealthOrWallet(t *test
 		require.NoError(t, common.DecodeJson(r.Body, &body))
 		require.Equal(t, true, body["stream"])
 		require.Equal(t, float64(8192), body["max_tokens"])
-		require.Contains(t, body["messages"], map[string]any{"role": "user", "content": model.PelicanPrompt})
+		require.Contains(t, body["messages"], map[string]any{"role": "user", "content": customPrompt})
 		payload, err := common.Marshal(map[string]any{"id": "sample-test", "object": "chat.completion.chunk", "model": modelName, "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"role": "assistant", "content": testPelicanHTML}, "finish_reason": "stop"}}})
 		require.NoError(t, err)
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -606,7 +654,7 @@ func TestPelicanRunsThroughConfiguredGroupWithoutAffectingHealthOrWallet(t *test
 	require.NotNil(t, ordinaryTest.newAPIError)
 	require.Equal(t, "model_price_error", string(ordinaryTest.newAPIError.GetErrorCode()), "ordinary model testing must keep its pricing check")
 	require.Zero(t, requests, "a pricing failure happens before any upstream call")
-	config := model.PelicanConfig{Enabled: true, PublicEnabled: true, RetentionDays: 7, Targets: []model.PelicanTarget{{Group: "vip", Models: []string{modelName}}}}
+	config := model.PelicanConfig{Prompt: customPrompt, Enabled: true, PublicEnabled: true, RetentionDays: 7, Targets: []model.PelicanTarget{{Group: "vip", Models: []string{modelName}}}}
 	require.NoError(t, model.SavePelicanConfig(config))
 	require.NoError(t, runPelicanSamples(context.Background(), func(int, int) {}))
 	require.Equal(t, 1, requests)
@@ -614,6 +662,7 @@ func TestPelicanRunsThroughConfiguredGroupWithoutAffectingHealthOrWallet(t *test
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	require.Equal(t, "success", rows[0].Status)
+	require.Equal(t, config.PromptVersion(), rows[0].PromptVersion)
 	require.NoError(t, runPelicanSamples(context.Background(), func(int, int) {}))
 	require.Equal(t, 1, requests, "manual repeats must reuse the current hourly sample")
 	require.NoError(t, runPelicanSamplesWithRetry(context.Background(), func(int, int) {}, time.Now().Unix()))

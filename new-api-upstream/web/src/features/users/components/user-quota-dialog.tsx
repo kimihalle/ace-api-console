@@ -16,12 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
@@ -37,6 +38,9 @@ interface UserQuotaDialogProps {
   onOpenChange: (open: boolean) => void
   userId: number
   currentQuota: number
+  balanceType: 'quota' | 'gift'
+  groups?: string[]
+  currentGroup?: string
   onSuccess: () => void
 }
 
@@ -44,6 +48,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const { t } = useTranslation()
   const [mode, setMode] = useState<QuotaAdjustMode>('add')
   const [amount, setAmount] = useState('')
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
 
   const { meta: currencyMeta } = getCurrencyDisplay()
@@ -52,18 +57,44 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
 
   const amountValue = Number.parseFloat(amount) || 0
   const quotaValue = parseQuotaFromDollars(Math.abs(amountValue))
+  const overrideQuota = parseQuotaFromDollars(amountValue)
+  const groupOptions = [
+    ...new Set([
+      ...(props.groups ?? []),
+      ...(props.currentGroup ? [props.currentGroup] : []),
+    ]),
+  ]
+  const needsGiftGroups =
+    props.balanceType === 'gift' &&
+    (mode === 'add' ||
+      (mode === 'override' && overrideQuota > props.currentQuota))
+  const balanceLabel =
+    props.balanceType === 'gift'
+      ? t('Current gift balance')
+      : t('Current quota')
+  const failureMessage =
+    props.balanceType === 'gift'
+      ? t('Failed to adjust gift balance')
+      : t('Failed to adjust quota')
+
+  // Start with the user's current group when opening a gift adjustment. Keep
+  // a deliberate selection if the operator changes the operation mode.
+  useEffect(() => {
+    if (props.open) {
+      setSelectedGroups(props.currentGroup ? [props.currentGroup] : [])
+    }
+  }, [props.open, props.currentGroup, props.userId, props.balanceType])
 
   const getPreviewText = () => {
     const current = props.currentQuota
     const val = quotaValue
     switch (mode) {
       case 'add':
-        return `${t('Current quota')}: ${formatQuota(current)}  +${formatQuota(val)} = ${formatQuota(current + val)}`
+        return `${balanceLabel}: ${formatQuota(current)}  +${formatQuota(val)} = ${formatQuota(current + val)}`
       case 'subtract':
-        return `${t('Current quota')}: ${formatQuota(current)}  -${formatQuota(val)} = ${formatQuota(current - val)}`
+        return `${balanceLabel}: ${formatQuota(current)}  -${formatQuota(val)} = ${formatQuota(current - val)}`
       case 'override': {
-        const overrideQuota = parseQuotaFromDollars(amountValue)
-        return `${t('Current quota')}: ${formatQuota(current)} → ${formatQuota(overrideQuota)}`
+        return `${balanceLabel}: ${formatQuota(current)} → ${formatQuota(overrideQuota)}`
       }
       default:
         return ''
@@ -72,7 +103,12 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
 
   const handleConfirm = async () => {
     if (!amount && mode !== 'override') return
+    if (props.balanceType === 'gift' && amountValue < 0) return
     if (quotaValue <= 0 && mode !== 'override') return
+    if (needsGiftGroups && selectedGroups.length === 0) {
+      toast.error(t('Select at least one group for the gift balance'))
+      return
+    }
 
     setLoading(true)
     try {
@@ -83,18 +119,25 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
         action: 'add_quota',
         mode,
         value: mode === 'override' ? value : Math.abs(value),
+        balance_type: props.balanceType,
+        ...(needsGiftGroups ? { groups: selectedGroups } : {}),
       })
       if (result.success) {
-        toast.success(t('Quota adjusted successfully'))
+        toast.success(
+          props.balanceType === 'gift'
+            ? t('Gift balance adjusted successfully')
+            : t('Quota adjusted successfully')
+        )
         setAmount('')
         setMode('add')
+        setSelectedGroups(props.currentGroup ? [props.currentGroup] : [])
         props.onOpenChange(false)
         props.onSuccess()
       } else {
-        handleServerError(result, t('Failed to adjust quota'))
+        handleServerError(result, failureMessage)
       }
     } catch (e: unknown) {
-      handleServerError(e, t('Failed to adjust quota'))
+      handleServerError(e, failureMessage)
     } finally {
       setLoading(false)
     }
@@ -103,6 +146,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const handleCancel = () => {
     setAmount('')
     setMode('add')
+    setSelectedGroups(props.currentGroup ? [props.currentGroup] : [])
     props.onOpenChange(false)
   }
 
@@ -114,7 +158,11 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
     <Dialog
       open={props.open}
       onOpenChange={props.onOpenChange}
-      title={t('Adjust Quota')}
+      title={
+        props.balanceType === 'gift'
+          ? t('Adjust Gift Balance')
+          : t('Adjust Quota')
+      }
       description={t('Select an operation mode and enter the amount')}
       contentHeight='auto'
       bodyClassName='space-y-4'
@@ -165,7 +213,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
           <Input
             type='number'
             step={tokensOnly ? 1 : 0.000001}
-            min={mode === 'override' ? undefined : 0}
+            min={props.balanceType === 'gift' ? 0 : undefined}
             placeholder={placeholder}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
@@ -174,6 +222,45 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
             }}
           />
         </div>
+
+        {needsGiftGroups && (
+          <div className='space-y-2'>
+            <div>
+              <Label>{t('Gift-eligible groups')}</Label>
+              <p className='text-muted-foreground mt-1 text-xs'>
+                {t('Gifts are usable only in the selected model groups.')}
+              </p>
+            </div>
+            {groupOptions.length === 0 ? (
+              <p className='text-muted-foreground rounded-md border p-3 text-sm'>
+                {t('No model groups are configured.')}
+              </p>
+            ) : (
+              <div className='max-h-40 space-y-2 overflow-y-auto rounded-md border p-3'>
+                {groupOptions.map((group) => (
+                  <label
+                    key={group}
+                    className='flex cursor-pointer items-center gap-2 text-sm'
+                  >
+                    <Checkbox
+                      checked={selectedGroups.includes(group)}
+                      onCheckedChange={(checked) =>
+                        setSelectedGroups((current) => {
+                          if (checked === true && !current.includes(group)) {
+                            return [...current, group]
+                          }
+                          if (checked === true) return current
+                          return current.filter((item) => item !== group)
+                        })
+                      }
+                    />
+                    <span>{group}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </Dialog>
   )

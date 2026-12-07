@@ -26,14 +26,20 @@ import {
 
 const defaultSiteSettings: SiteSettings = {
   Notice: '',
+  SiteBanner:
+    '{"enabled":false,"text":"","actionLabel":"","url":"","theme":"amber"}',
   SystemName: 'New API',
   Logo: '',
+  CompactLogo: '',
   Favicon: '',
   Footer: '',
   About: '',
   HomePageContent: '',
   ServerAddress: '',
   TaskPublicAddress: '',
+  customer_support_qq: '',
+  customer_support_wechat: '',
+  customer_support_telegram: '',
   'general_setting.docs_link': '',
   'legal.user_agreement': '',
   'legal.privacy_policy': '',

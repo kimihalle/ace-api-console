@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { imageModels, imageRequest, imageSources } from './image-studio.js';
+import { imageModels, imageRequest, imageSizePresets, imageSources } from './image-studio.js';
 import { generateImage, loadImageStudioSource } from './newapi.js';
 import { IMAGE_STUDIO_HISTORY_LIMIT, imageStudioRecordsForUser } from './image-studio-records.js';
 
@@ -29,6 +29,15 @@ test('image request trims prompts and rejects invalid quantity before calling up
   assert.deepEqual(imageRequest({ model: 'image', prompt: '  a tree  ', size: '', count: 2 }), { model: 'image', prompt: 'a tree', n: 2 });
   assert.throws(() => imageRequest({ model: 'image', prompt: 'tree', count: 0 }), /1 至 4/);
   assert.throws(() => imageRequest({ model: 'image', prompt: '', count: 1 }), /提示词/);
+});
+
+test('image studio includes true 4:3 and 3:4 presets and forwards the selected dimensions unchanged', () => {
+  assert.ok(imageSizePresets.includes('2048x1536'));
+  assert.ok(imageSizePresets.includes('1536x2048'));
+  assert.deepEqual(
+    imageRequest({ model: 'image', prompt: 'portrait', size: '1536x2048', count: 1 }),
+    { model: 'image', prompt: 'portrait', n: 1, size: '1536x2048' },
+  );
 });
 
 test('image response accepts URLs and base64 while discarding missing sources', () => {

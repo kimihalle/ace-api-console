@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Copy, ZoomIn, ZoomOut } from 'lucide-react';
+import CopyIconButton from './CopyIconButton.jsx';
+import { ZoomIn, ZoomOut } from './icons.jsx';
 import Dialog from './Dialog.jsx';
 import ImageStudioImageActions from './ImageStudioImageActions.jsx';
 import ImageStudioSourceImage from './ImageStudioSourceImage.jsx';
@@ -29,7 +30,7 @@ export default function ImageStudioPreviewDialog({ record, source, index = 0, on
       <aside className="image-studio-preview-info">
         <div className="image-studio-detail-meta"><span>{t('生成日期')}</span><time dateTime={new Date(record.createdAt).toISOString()}>{new Date(record.createdAt).toLocaleString(getLocale())}</time></div>
         <div className="image-studio-detail-meta"><span>{t('图片模型')}</span><strong>{record.model}</strong></div>
-        <div className="image-studio-detail-prompt"><div><span>{t('提示词')}</span><button type="button" className="image-studio-copy-prompt" aria-label={t('复制提示词')} title={t('复制提示词')} onClick={() => void copyPrompt()}><Copy size={15} /></button></div><p>{record.prompt}</p></div>
+        <div className="image-studio-detail-prompt"><div><span>{t('提示词')}</span><CopyIconButton className="image-studio-copy-prompt" label={t('复制提示词')} onClick={() => void copyPrompt()} /></div><p>{record.prompt}</p></div>
       </aside>
     </div>
   </Dialog>;

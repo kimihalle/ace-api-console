@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import {
   LoadingSkeleton,
@@ -32,7 +33,7 @@ import {
   ModelCardGrid,
   ModelDetailsDrawer,
 } from './components'
-import { VIEW_MODES } from './constants'
+import { FILTER_ALL, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
@@ -40,6 +41,9 @@ export function Pricing() {
   const { t } = useTranslation()
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
+  )
+  const [consumptionMode, setConsumptionMode] = useState<'paid' | 'gift'>(
+    'paid'
   )
 
   const {
@@ -50,10 +54,21 @@ export function Pricing() {
     availableGroups,
     endpointMap,
     autoGroups,
+    promotionEnabled,
+    giftGroups,
+    trialTabName,
+    paidTabName,
     isLoading,
     priceRate,
     usdExchangeRate,
   } = usePricingData()
+
+  const modeModels = useMemo(() => {
+    if (!promotionEnabled || consumptionMode === 'paid') return models || []
+    return (models || []).filter((model) =>
+      model.enable_groups.some((group) => giftGroups.includes(group))
+    )
+  }, [models, promotionEnabled, consumptionMode, giftGroups])
 
   const {
     searchInput,
@@ -82,7 +97,7 @@ export function Pricing() {
     availableTags,
     clearFilters,
     clearSearch,
-  } = useFilters(models || [])
+  } = useFilters(modeModels)
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)
@@ -102,6 +117,24 @@ export function Pricing() {
     clearFilters()
     clearSearch()
   }, [clearFilters, clearSearch])
+
+  const handleConsumptionModeChange = useCallback(
+    (value: string) => {
+      if (value !== 'paid' && value !== 'gift') return
+      setConsumptionMode(value)
+      if (groupFilter !== FILTER_ALL) setGroupFilter(FILTER_ALL)
+    },
+    [groupFilter, setGroupFilter]
+  )
+
+  const consumptionTabs = promotionEnabled ? (
+    <Tabs value={consumptionMode} onValueChange={handleConsumptionModeChange}>
+      <TabsList aria-label={t('Balance mode')} className='w-full'>
+        <TabsTrigger value='gift'>{trialTabName || t('Gift balance')}</TabsTrigger>
+        <TabsTrigger value='paid'>{paidTabName || t('Paid balance')}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  ) : null
 
   const renderPricingContent = () => {
     if (filteredModels.length === 0) {
@@ -196,31 +229,39 @@ export function Pricing() {
           </header>
 
           <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
-            <PricingSidebar
-              quotaTypeFilter={quotaTypeFilter}
-              endpointTypeFilter={endpointTypeFilter}
-              vendorFilter={vendorFilter}
-              groupFilter={groupFilter}
-              tagFilter={tagFilter}
-              onQuotaTypeChange={setQuotaTypeFilter}
-              onEndpointTypeChange={setEndpointTypeFilter}
-              onVendorChange={setVendorFilter}
-              onGroupChange={setGroupFilter}
-              onTagChange={setTagFilter}
-              vendors={vendors || []}
-              groups={availableGroups}
-              groupRatios={groupRatio}
-              tags={availableTags}
-              models={models || []}
-              hasActiveFilters={hasActiveFilters}
-              onClearFilters={clearFilters}
-              className='hover-scrollbar sticky top-20 hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto xl:block'
-            />
+            <div className='hidden min-w-0 xl:block'>
+              {consumptionTabs && <div className='mb-3'>{consumptionTabs}</div>}
+              <PricingSidebar
+                quotaTypeFilter={quotaTypeFilter}
+                endpointTypeFilter={endpointTypeFilter}
+                vendorFilter={vendorFilter}
+                groupFilter={groupFilter}
+                tagFilter={tagFilter}
+                onQuotaTypeChange={setQuotaTypeFilter}
+                onEndpointTypeChange={setEndpointTypeFilter}
+                onVendorChange={setVendorFilter}
+                onGroupChange={setGroupFilter}
+                onTagChange={setTagFilter}
+                vendors={vendors || []}
+                groups={
+                  consumptionMode === 'gift'
+                    ? availableGroups.filter((group) => giftGroups.includes(group))
+                    : availableGroups
+                }
+                groupRatios={groupRatio}
+                tags={availableTags}
+                models={modeModels}
+                hasActiveFilters={hasActiveFilters}
+                onClearFilters={clearFilters}
+                className='hover-scrollbar sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto'
+              />
+            </div>
 
             <main className='min-w-0 space-y-4'>
+              <div className='xl:hidden'>{consumptionTabs}</div>
               <PricingToolbar
                 filteredCount={filteredModels.length}
-                totalCount={models?.length}
+                totalCount={modeModels.length}
                 sortBy={sortBy}
                 onSortChange={setSortBy}
                 tokenUnit={tokenUnit}

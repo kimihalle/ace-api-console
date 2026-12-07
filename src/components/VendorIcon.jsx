@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo } from 'react';
 
-const iconModules = import.meta.glob('../../node_modules/@lobehub/icons/es/{OpenAI,Claude,Gemini,Moonshot,Zhipu,Qwen,DeepSeek,Minimax,Wenxin,Spark,Hunyuan,Cohere,Cloudflare,Ai360,Yi,Jina,Mistral,XAI,Ollama,Doubao,Kling,Jimeng,Vidu,AzureAI}/components/{Mono,Color}.js');
+const iconModules = import.meta.glob('../../node_modules/@lobehub/icons/es/{OpenAI,Anthropic,Claude,Gemini,Google,GoogleCloud,Moonshot,Zhipu,Qwen,DeepSeek,Minimax,Wenxin,Spark,Hunyuan,Cohere,Cloudflare,Ai360,Yi,Jina,Mistral,XAI,Ollama,Doubao,Kling,Jimeng,Vidu,AzureAI}/components/{Mono,Color}.js');
 const iconCache = new Map();
 
 function resolveIcon(name) {

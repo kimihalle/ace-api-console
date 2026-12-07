@@ -1,6 +1,7 @@
 import { t } from '../lib/i18n.js';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../lib/use-language.js';
+import GroupRatioBadge from './GroupRatioBadge.jsx';
 import './ModelSelect.css';
 
 const emptyOptions = [];
@@ -36,7 +37,6 @@ export default function ModelSelect({
       group: item?.group,
       icon: item?.icon,
       ratio: item?.ratio,
-      ratioTone: item?.ratioTone,
       disabled: Boolean(item?.disabled),
       description: item?.description,
     };
@@ -147,7 +147,7 @@ export default function ModelSelect({
         setQuery('');
       }} onKeyDown={onKeyDown}>
         <span className={selected ? 'model-select__value model-select__label-content' : 'model-select__placeholder'}>{selected?.icon}<span>{selected?.label || placeholder}</span></span>
-        {selected?.ratio != null && Number.isFinite(Number(selected.ratio)) && <span className={`mp-ratio mp-ratio-tone-${Number(selected.ratioTone) % 6}`} aria-label={t('倍率 {value}', { value: selected.ratio })}>×{selected.ratio}</span>}
+        <GroupRatioBadge value={selected?.ratio} />
         <span className="model-select__chevron" aria-hidden="true" />
       </button>
       {open && <div className="model-select__menu">
@@ -158,7 +158,7 @@ export default function ModelSelect({
         ) : (
           <button type="button" id={`${listId}-${row.index}`} key={row.key} data-index={row.index} role="option" tabIndex={-1} aria-selected={String(row.item.value) === String(value)} disabled={row.item.disabled} className={`model-select__option ${row.index === activeIndex ? 'is-active' : ''} ${String(row.item.value) === String(value) ? 'is-selected' : ''}`.trim()} onMouseDown={(event) => { if (searchable) event.preventDefault(); }} onClick={() => choose(row.item)}>
             <span className="model-select__label-content">{row.item.icon}<span><span className="model-select__option-label">{row.item.label}</span>{row.item.description && <span className="model-select__option-description">{row.item.description}</span>}</span></span>
-            {row.item.ratio != null && Number.isFinite(Number(row.item.ratio)) && <span className={`mp-ratio mp-ratio-tone-${Number(row.item.ratioTone) % 6}`} aria-label={t('倍率 {value}', { value: row.item.ratio })}>×{row.item.ratio}</span>}
+            <GroupRatioBadge value={row.item.ratio} />
             {String(row.item.value) === String(value) && <span className="model-select__check" aria-hidden="true">✓</span>}
           </button>
         ))}

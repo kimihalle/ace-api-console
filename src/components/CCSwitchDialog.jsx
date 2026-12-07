@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from './icons.jsx';
 import Dialog from './Dialog.jsx';
 import ModelSelect from './ModelSelect.jsx';
 import { apiBaseLabel } from '../lib/newapi.js';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, History, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, History, PanelLeftClose, PanelLeftOpen } from './icons.jsx';
 import { request } from '../lib/newapi.js';
 import { mergePelicanHistory, successfulPelicanRecords } from '../lib/pelican-preview.js';
 import { useLanguage } from '../lib/use-language.js';
@@ -64,7 +64,6 @@ export default function PelicanHistory({ target, initialId, initialFocus = false
         {sample && <footer className="pelican-stage-meta">
           <span>{t('耗时 {seconds} 秒', { seconds: (sample.latency_ms / 1000).toLocaleString(locale, { maximumFractionDigits: 3 }) })}</span>
           <span>{t('实际检测时间')} {new Date(sample.checked_at * 1000).toLocaleString(locale)}</span>
-          <span className="pelican-prompt-version">{sample.prompt_version}</span>
         </footer>}
       </section>
     </div>

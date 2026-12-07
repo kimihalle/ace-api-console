@@ -53,10 +53,14 @@ const (
 const (
 	MsgUserDefaultTokenName = "user.default_token_name"
 
-	MsgEmailVerificationSubject  = "email.verification.subject"
-	MsgEmailVerificationGreeting = "email.verification.greeting"
-	MsgEmailVerificationCode     = "email.verification.code"
-	MsgEmailVerificationValidity = "email.verification.validity"
+	MsgEmailVerificationSubject      = "email.verification.subject"
+	MsgEmailVerificationGreeting     = "email.verification.greeting"
+	MsgEmailVerificationHeading      = "email.verification.heading"
+	MsgEmailVerificationInstructions = "email.verification.instructions"
+	MsgEmailVerificationCodeLabel    = "email.verification.code_label"
+	MsgEmailVerificationSecurityNote = "email.verification.security_note"
+	MsgEmailVerificationCode         = "email.verification.code"
+	MsgEmailVerificationValidity     = "email.verification.validity"
 
 	MsgEmailPasswordResetSubject      = "email.password_reset.subject"
 	MsgEmailPasswordResetGreeting     = "email.password_reset.greeting"

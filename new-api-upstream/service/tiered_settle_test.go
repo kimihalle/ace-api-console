@@ -17,6 +17,7 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // Claude Sonnet-style tiered expression: standard vs long-context
@@ -516,6 +517,50 @@ func TestBillingSessionReserveWalletTopUpDecrementsBalance(t *testing.T) {
 	userQuota, err := model.GetUserQuota(userID, false)
 	require.NoError(t, err)
 	assert.Equal(t, 450_000, userQuota)
+}
+
+func TestWalletFundingUsesGiftFirstOnlyForEligibleGroup(t *testing.T) {
+	truncate(t)
+
+	const userID = 703
+	seedUser(t, userID, 100)
+	require.NoError(t, model.DB.Transaction(func(tx *gorm.DB) error {
+		return model.CreateGiftQuotaGrant(tx, userID, 50, []string{"trial"}, 0, "test", "trial-grant")
+	}))
+	var grant model.GiftQuotaGrant
+	require.NoError(t, model.DB.Where("user_id = ? AND source_ref = ?", userID, "trial-grant").First(&grant).Error)
+
+	funding := &WalletFunding{userId: userID, group: "trial"}
+	require.NoError(t, funding.PreConsume(80))
+	assert.Equal(t, 30, funding.consumed)
+	assert.Equal(t, []common.GiftQuotaAllocation{{GrantID: grant.Id, Quota: 50}}, funding.gifts)
+	assert.Equal(t, 70, getQuota(t, userID))
+
+	require.NoError(t, funding.Settle(-20))
+	assert.Equal(t, 10, funding.consumed)
+	assert.Equal(t, 90, getQuota(t, userID))
+	assert.Equal(t, 0, giftRemaining(t, grant.Id))
+
+	otherGroupFunding := &WalletFunding{userId: userID, group: "normal"}
+	require.NoError(t, otherGroupFunding.PreConsume(20))
+	assert.Empty(t, otherGroupFunding.gifts)
+	assert.Equal(t, 70, getQuota(t, userID))
+	require.NoError(t, otherGroupFunding.Refund())
+	assert.Equal(t, 90, getQuota(t, userID))
+}
+
+func getQuota(t *testing.T, userID int) int {
+	t.Helper()
+	quota, err := model.GetUserQuota(userID, true)
+	require.NoError(t, err)
+	return quota
+}
+
+func giftRemaining(t *testing.T, grantID int) int {
+	t.Helper()
+	var grant model.GiftQuotaGrant
+	require.NoError(t, model.DB.First(&grant, grantID).Error)
+	return grant.RemainingQuota
 }
 
 func TestTryTieredSettleUsesFinalGroupAfterRetry(t *testing.T) {

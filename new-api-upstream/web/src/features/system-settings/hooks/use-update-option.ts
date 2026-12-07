@@ -30,7 +30,9 @@ import type { UpdateOptionRequest, UpdatePasskeyDomainsRequest } from '../types'
 const STATUS_RELATED_KEYS = new Set([
   'SystemName',
   'Logo',
+  'CompactLogo',
   'Favicon',
+  'SiteBanner',
   'HeaderNavModules',
   'SidebarModulesAdmin',
   'Notice',
@@ -54,6 +56,9 @@ const STATUS_RELATED_KEYS = new Set([
   'general_setting.custom_currency_exchange_rate',
   'oidc.display_name',
   'ServerAddress',
+  'customer_support_qq',
+  'customer_support_wechat',
+  'customer_support_telegram',
   'passkey.enabled',
   'passkey.rp_id',
   'passkey.legacy_rp_ids',
@@ -109,7 +114,7 @@ export function useUpdateOption() {
           }
           window.dispatchEvent(new Event('ace-pricing-updated'))
         }
-        if (['SystemName', 'Logo', 'Favicon'].includes(variables.key)) {
+        if (['SystemName', 'Logo', 'CompactLogo', 'Favicon'].includes(variables.key)) {
           try {
             window.localStorage.setItem(
               'ace-branding-updated',

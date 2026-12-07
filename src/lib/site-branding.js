@@ -12,6 +12,7 @@ export function readCachedBranding(storage) {
     return {
       system_name: cached.system_name,
       logo: typeof cached.logo === 'string' ? cached.logo : '',
+      compact_logo: typeof cached.compact_logo === 'string' ? cached.compact_logo : '',
       favicon: typeof cached.favicon === 'string' ? cached.favicon : '',
     };
   } catch { return null; }
@@ -24,6 +25,7 @@ export function cacheSiteBranding(status, storage) {
     (storage || window.localStorage).setItem(BRANDING_CACHE_KEY, JSON.stringify({
       system_name: name || t('模型工作台'),
       logo: status.logo || status.logo_url || status.system_logo || '',
+      compact_logo: status.compact_logo || status.compactLogo || '',
       favicon: typeof status.favicon === 'string' ? status.favicon : '',
     }));
   } catch { /* Browsing with storage disabled must still work. */ }
@@ -32,6 +34,7 @@ export function cacheSiteBranding(status, storage) {
 const pageNames = {
   dashboard: '仪表盘', redeem: '兑换订阅', usage: '使用统计', bills: '账单明细',
   keys: 'API 密钥', models: '模型广场', pelican: '鹈鹕测智', plans: '购买订阅',
+  profile: '个人设置', password: '修改密码',
   '/login': '登录', '/register': '注册', '/forgot-password': '忘记密码',
   '/user/reset': '重置密码', '/reset': '重置密码',
 };

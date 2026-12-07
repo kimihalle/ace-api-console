@@ -1,3 +1,4 @@
+import { toIntlLocale } from '@/i18n/languages'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -29,14 +30,24 @@ import {
 // Number Formatting
 // ============================================================================
 
+function normalizeLocales(locales?: Intl.LocalesArgument) {
+  if (Array.isArray(locales)) {
+    const normalized = locales
+      .map((locale) => toIntlLocale(locale))
+      .filter((locale): locale is string => Boolean(locale))
+    return normalized.length > 0 ? normalized : undefined
+  }
+  return toIntlLocale(locales as string | undefined)
+}
+
 export function formatNumber(
   value: number | null | undefined,
   locales?: Intl.LocalesArgument
 ): string {
   if (value == null || Number.isNaN(value as number)) return '-'
-  return Intl.NumberFormat(locales, { maximumFractionDigits: 2 }).format(
-    value as number
-  )
+  return Intl.NumberFormat(normalizeLocales(locales), {
+    maximumFractionDigits: 2,
+  }).format(value as number)
 }
 
 export function formatCompactNumber(
@@ -44,7 +55,7 @@ export function formatCompactNumber(
   locales?: Intl.LocalesArgument
 ): string {
   if (value == null || Number.isNaN(value as number)) return '-'
-  return Intl.NumberFormat(locales, {
+  return Intl.NumberFormat(normalizeLocales(locales), {
     notation: 'compact',
     maximumFractionDigits: 1,
   }).format(value as number)
@@ -193,7 +204,7 @@ export function formatTimestampRelative(
   const ms = unit === 'seconds' ? timestamp * 1000 : timestamp
   const diffSeconds = Math.round((ms - Date.now()) / 1000)
   const absSeconds = Math.abs(diffSeconds)
-  const formatter = new Intl.RelativeTimeFormat(locales, {
+  const formatter = new Intl.RelativeTimeFormat(normalizeLocales(locales), {
     numeric: 'always',
   })
 

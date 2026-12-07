@@ -80,12 +80,14 @@ beforeEach(() => {
   vi.mocked(getPelicanSettings).mockResolvedValue({
     config: {
       enabled: false,
+      prompt: 'saved prompt',
       public_enabled: true,
       retention_days: 7,
       targets: [],
     },
     available: { default: ['model-a'], vip: ['model-b'] },
-    prompt: 'fixed prompt',
+    default_prompt: 'mechanical pelican',
+    prompt: 'saved prompt',
     prompt_version: 'v1',
     interval_seconds: 3600,
   })
@@ -113,6 +115,7 @@ describe('pelican administrator settings', () => {
       expect(savePelicanSettings).toHaveBeenCalledWith(
         {
           enabled: true,
+          prompt: 'saved prompt',
           public_enabled: true,
           retention_days: 7,
           targets: [{ group: 'vip', models: ['model-b'] }],
@@ -126,12 +129,14 @@ describe('pelican administrator settings', () => {
     const settings = {
       config: {
         enabled: true,
+        prompt: 'saved prompt',
         public_enabled: true,
         retention_days: 7,
         targets: [{ group: 'retired-group', models: ['retired-model'] }],
       },
       available: { vip: ['model-b'] },
-      prompt: 'fixed prompt',
+      default_prompt: 'mechanical pelican',
+      prompt: 'saved prompt',
       prompt_version: 'v1',
       interval_seconds: 3600,
     }
@@ -152,6 +157,7 @@ describe('pelican administrator settings', () => {
       expect(savePelicanSettings).toHaveBeenCalledWith(
         {
           enabled: true,
+          prompt: 'saved prompt',
           public_enabled: true,
           retention_days: 7,
           targets: [],
@@ -176,6 +182,7 @@ describe('pelican administrator settings', () => {
     vi.mocked(getPelicanSettings).mockResolvedValue({
       config: {
         enabled: true,
+        prompt: 'saved prompt',
         public_enabled: true,
         retention_days: 7,
         targets: [
@@ -184,7 +191,8 @@ describe('pelican administrator settings', () => {
         ],
       },
       available: { OpenAIkey: ['model-a'] },
-      prompt: 'fixed prompt',
+      default_prompt: 'mechanical pelican',
+      prompt: 'saved prompt',
       prompt_version: 'v1',
       interval_seconds: 3600,
     })
@@ -205,6 +213,7 @@ describe('pelican administrator settings', () => {
       expect(savePelicanSettings).toHaveBeenCalledWith(
         {
           enabled: true,
+          prompt: 'saved prompt',
           public_enabled: true,
           retention_days: 7,
           targets: [{ group: 'OpenAIKey', models: ['model-a'] }],
@@ -228,10 +237,38 @@ describe('pelican administrator settings', () => {
       expect(savePelicanSettings).toHaveBeenCalledWith(
         {
           enabled: false,
+          prompt: 'saved prompt',
           public_enabled: false,
           retention_days: 7,
           targets: [],
         },
+        expect.anything()
+      )
+    )
+  })
+
+  it('edits a multiline prompt and restores the mechanical default on demand', async () => {
+    renderPage()
+    const user = userEvent.setup()
+    const editor = await screen.findByRole('textbox', {
+      name: 'Sample prompt',
+    })
+    await waitFor(() => expect(editor).toHaveValue('saved prompt'))
+    await user.clear(editor)
+    await user.type(editor, 'Draw a pelican.{enter}Return HTML.')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() =>
+      expect(savePelicanSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ prompt: 'Draw a pelican.\nReturn HTML.' }),
+        expect.anything()
+      )
+    )
+    await user.click(screen.getByRole('button', { name: 'Restore defaults' }))
+    expect(editor).toHaveValue('mechanical pelican')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() =>
+      expect(savePelicanSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ prompt: 'mechanical pelican' }),
         expect.anything()
       )
     )

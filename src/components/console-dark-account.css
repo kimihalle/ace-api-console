@@ -1,0 +1,291 @@
+/* Dark theme surfaces for billing, top-up history, referrals and announcements.
+   This sheet is imported by the console shell after the feature styles. */
+.console-shell[data-theme="dark"] .purchase-workspace,
+.console-shell[data-theme="dark"] .purchase-store {
+  --store-line: var(--theme-line);
+  --store-ink: var(--theme-text);
+  --store-muted: var(--theme-muted);
+  --store-green: var(--theme-green);
+  color: var(--theme-text);
+}
+
+/* Billing overview and workspace. */
+.console-shell[data-theme="dark"] .billing-overview,
+.console-shell[data-theme="dark"] .store-package-panel,
+.console-shell[data-theme="dark"] .redeem-inline-panel,
+.console-shell[data-theme="dark"] .usage-topup-panel,
+.console-shell[data-theme="dark"] .referral-registrations {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: none;
+}
+.console-shell[data-theme="dark"] .billing-overview > article {
+  border-color: var(--theme-line);
+  background: transparent;
+}
+.console-shell[data-theme="dark"] .billing-overview > article:first-child { background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .billing-overview > article > span { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .billing-overview > article > span svg { color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .billing-overview > article > strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .purchase-workspace-tabs { --tabs-bg: var(--theme-raised); --tabs-line: var(--theme-line); }
+.console-shell[data-theme="dark"] .purchase-tab-panel { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .store-package-panel > header h2,
+.console-shell[data-theme="dark"] .store-checkout-panel h2,
+.console-shell[data-theme="dark"] .redeem-inline-panel > header h2 { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .store-package-panel > header p,
+.console-shell[data-theme="dark"] .store-purchase-subtitle,
+.console-shell[data-theme="dark"] .store-method-fieldset > p,
+.console-shell[data-theme="dark"] .redeem-inline-panel > header p { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .store-step-number { color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .store-method-fieldset { border-top-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .store-package {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .store-package:hover:not(:disabled) { border-color: var(--theme-accent); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .store-package.selected { border-color: var(--theme-accent); color: var(--theme-text); background: var(--theme-raised); box-shadow: none; }
+.console-shell[data-theme="dark"] .store-package > strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .store-package-heading > strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .store-bonus-badge { border-color: color-mix(in srgb, #e8b95d 38%, var(--theme-line)); color: #f1cf87; background: color-mix(in srgb, #b27b2d 18%, var(--theme-raised)); }
+.console-shell[data-theme="dark"] .store-bonus-note { color: #f1cf87 !important; }
+.console-shell[data-theme="dark"] .store-package > span,
+.console-shell[data-theme="dark"] .store-package > small { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .store-package:disabled { opacity: .62; }
+.console-shell[data-theme="dark"] .store-checkout-panel {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+  box-shadow: none;
+}
+.console-shell[data-theme="dark"] .store-checkout-panel h2,
+.console-shell[data-theme="dark"] .store-checkout-panel dd,
+.console-shell[data-theme="dark"] .store-checkout-panel dd.store-summary-payment,
+.console-shell[data-theme="dark"] .store-checkout-panel .store-delivery-summary strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .store-checkout-credit,
+.console-shell[data-theme="dark"] .store-checkout-panel dl > div { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .store-checkout-credit > span,
+.console-shell[data-theme="dark"] .store-checkout-panel dt,
+.console-shell[data-theme="dark"] .store-checkout-panel .store-delivery-summary > span { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .store-checkout-credit > strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .store-checkout-credit > strong small,
+.console-shell[data-theme="dark"] .store-checkout-credit > p,
+.console-shell[data-theme="dark"] .store-checkout-note,
+.console-shell[data-theme="dark"] .store-checkout-footnote { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .store-checkout-panel .store-delivery-options label { border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .store-checkout-panel .store-delivery-options label.selected { border-color: var(--theme-accent); color: var(--theme-text); background: var(--theme-accent-soft); }
+.console-shell[data-theme="dark"] .store-checkout-panel .store-delivery-options input { accent-color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .store-purchase-layout .store-empty,
+.console-shell[data-theme="dark"] .store-method-empty { border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .store-payment-option {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-raised);
+}
+.console-shell[data-theme="dark"] .store-payment-option:hover { border-color: var(--theme-accent); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .store-payment-option.selected { border-color: var(--theme-accent); color: var(--theme-text); background: var(--theme-raised); box-shadow: none; }
+.console-shell[data-theme="dark"] .store-payment-option input { accent-color: var(--theme-accent); }
+.console-shell[data-theme="dark"] .store-payment-copy small { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .store-payment-brand-icon.generic { color: var(--theme-muted); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .billing-history-link span { color: var(--theme-muted); }
+
+/* Redeem inline form, top-up table and invoice preview. */
+.console-shell[data-theme="dark"] .redeem-inline-icon { border-color: var(--theme-line); color: var(--theme-accent); background: var(--theme-accent-soft); }
+.console-shell[data-theme="dark"] .redeem-inline-form input { border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-bg); }
+.console-shell[data-theme="dark"] .redeem-inline-form input::placeholder { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .redeem-inline-form .button.primary:disabled {
+  color: var(--theme-on-accent);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--theme-accent) 76%, var(--theme-surface));
+  box-shadow: none;
+}
+.console-shell[data-theme="dark"] .usage-topup-heading { border-bottom-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .usage-topup-heading h2 { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .usage-topup-heading p { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-topup-table th { border-bottom-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .usage-topup-table td { border-bottom-color: var(--theme-line); color: var(--theme-text); background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .usage-topup-table tbody tr:hover td { background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .usage-topup-table td code { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-topup-table .usage-topup-credit { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .usage-topup-status.success { color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 15%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-topup-status.pending { color: var(--theme-gold); background: color-mix(in srgb, var(--theme-gold) 15%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-topup-status.failure { color: var(--theme-red); background: color-mix(in srgb, var(--theme-red) 15%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .usage-topup-status.neutral { color: var(--theme-muted); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .usage-topup-empty { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .usage-topup-empty.error { color: var(--theme-red); }
+.console-shell[data-theme="dark"] .usage-topup-panel > .usage-pagination { color: var(--theme-muted); }
+
+.console-shell[data-theme="dark"] .bill-preview-sheet {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: none;
+}
+.console-shell[data-theme="dark"] .bill-preview-header { border-bottom-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .bill-preview-brand strong,
+.console-shell[data-theme="dark"] .bill-preview-title h2,
+.console-shell[data-theme="dark"] .bill-preview-parties strong,
+.console-shell[data-theme="dark"] .bill-preview-item > div strong,
+.console-shell[data-theme="dark"] .bill-preview-item > strong,
+.console-shell[data-theme="dark"] .bill-preview-total strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .bill-preview-brand span,
+.console-shell[data-theme="dark"] .bill-preview-parties p,
+.console-shell[data-theme="dark"] .bill-preview-parties small,
+.console-shell[data-theme="dark"] .bill-preview-item > div span,
+.console-shell[data-theme="dark"] .bill-preview-total span { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .bill-preview-caption,
+.console-shell[data-theme="dark"] .bill-preview-footer { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .bill-preview-items { border-top-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .bill-preview-item-head,
+.console-shell[data-theme="dark"] .bill-preview-item { border-bottom-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .bill-preview-item-head { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .bill-preview-title > span { border-color: color-mix(in srgb, var(--theme-green) 42%, var(--theme-line)); color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 12%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .bill-preview-parties > div > span { color: var(--theme-accent); }
+
+/* Referral summary and masked registration history. */
+.console-shell[data-theme="dark"] .referral-link { color: var(--theme-text); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .referral-link strong,
+.console-shell[data-theme="dark"] .referral-registrations-heading h2,
+.console-shell[data-theme="dark"] .referral-registrations-empty strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .referral-link span,
+.console-shell[data-theme="dark"] .referral-registrations-heading p,
+.console-shell[data-theme="dark"] .referral-registrations-empty p,
+.console-shell[data-theme="dark"] .referral-registration-reward,
+.console-shell[data-theme="dark"] .referral-registrations-pagination { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .referral-link > .button { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .referral-link > .button:hover:not(:disabled) { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .referral-stats > .referral-stat.dm-card {
+  border-color: var(--theme-line);
+  background: var(--theme-surface);
+  box-shadow: none;
+}
+.console-shell[data-theme="dark"] .referral-stat .dm-heading h3 { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .referral-stat .dm-value { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .referral-stat--invitees .dm-icon { border-color: color-mix(in srgb, var(--theme-green) 34%, var(--theme-line)); color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 14%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .referral-stat--rewarded .dm-icon { border-color: color-mix(in srgb, var(--theme-blue) 34%, var(--theme-line)); color: var(--theme-blue); background: color-mix(in srgb, var(--theme-blue) 14%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .referral-stat--balance .dm-icon { border-color: color-mix(in srgb, var(--theme-gold) 34%, var(--theme-line)); color: var(--theme-gold); background: color-mix(in srgb, var(--theme-gold) 14%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .referral-registrations-heading,
+.console-shell[data-theme="dark"] .referral-registrations-pagination { border-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .referral-registrations-icon,
+.console-shell[data-theme="dark"] .referral-registrations-empty-icon { border-color: var(--theme-line); color: var(--theme-accent); background: var(--theme-accent-soft); }
+.console-shell[data-theme="dark"] .referral-registrations-total { border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .referral-registrations-table th { color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .referral-registrations-table td { border-color: var(--theme-line); color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .referral-registrations-table td:first-child > strong { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .referral-registration-email { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .referral-registration-email > svg { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .referral-registration-muted { color: var(--theme-subtle); }
+.console-shell[data-theme="dark"] .referral-registration-status { border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-hover); }
+.console-shell[data-theme="dark"] .referral-registration-status.is-complete { border-color: color-mix(in srgb, var(--theme-green) 42%, var(--theme-line)); color: var(--theme-green); background: color-mix(in srgb, var(--theme-green) 14%, var(--theme-surface)); }
+.console-shell[data-theme="dark"] .referral-registrations-state { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .referral-registrations-state > button { color: var(--theme-accent); background: var(--theme-accent-soft); }
+.console-shell[data-theme="dark"] .referral-registrations-pagination { border-top-color: var(--theme-line); }
+.console-shell[data-theme="dark"] .referral-registrations-pagination button,
+.console-shell[data-theme="dark"] .referral-registrations-pagination button:disabled { border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .referral-restriction { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .referral-error { color: var(--theme-red); }
+.console-shell[data-theme="dark"] .promotion-reward-details { color: var(--theme-muted); }
+.console-shell[data-theme="dark"] .promotion-reward-details strong { color: var(--theme-green); }
+
+/* Receipt/checkout dialog is a body portal, so it follows the html marker. */
+html[data-console-theme="dark"] .store-dialog {
+  --store-line: var(--theme-line);
+  --store-ink: var(--theme-text);
+  --store-muted: var(--theme-muted);
+  --store-green: var(--theme-green);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+html[data-console-theme="dark"] .store-dialog > .modal-heading { border-bottom-color: var(--theme-line); }
+html[data-console-theme="dark"] .store-dialog > .modal-heading h2,
+html[data-console-theme="dark"] .store-dialog .store-payment-product h3,
+html[data-console-theme="dark"] .store-dialog .store-receipt-state h3 { color: var(--theme-text); }
+html[data-console-theme="dark"] .store-dialog .store-confirm-product,
+html[data-console-theme="dark"] .store-dialog .store-order-summary { border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-raised); }
+html[data-console-theme="dark"] .store-dialog .store-confirm-product p,
+html[data-console-theme="dark"] .store-dialog .store-account,
+html[data-console-theme="dark"] .store-dialog .store-help,
+html[data-console-theme="dark"] .store-dialog .store-order-summary dt,
+html[data-console-theme="dark"] .store-dialog .store-receipt-state,
+html[data-console-theme="dark"] .store-dialog .store-receipt-meta,
+html[data-console-theme="dark"] .store-dialog .store-payment-product p,
+html[data-console-theme="dark"] .store-dialog .store-payment-product span { color: var(--theme-muted); }
+html[data-console-theme="dark"] .store-dialog .store-account strong,
+html[data-console-theme="dark"] .store-dialog .store-order-summary dd { color: var(--theme-text); }
+html[data-console-theme="dark"] .store-dialog .store-order-summary dd.store-order-bonus,
+html[data-console-theme="dark"] .store-dialog .store-order-summary dd.store-order-bonus svg { color: #f1cf87; }
+html[data-console-theme="dark"] .store-dialog .store-order-summary > div { border-bottom-color: var(--theme-line); }
+html[data-console-theme="dark"] .store-dialog .store-payment-product { border-bottom-color: var(--theme-line); }
+html[data-console-theme="dark"] .store-dialog .store-payment-product strong { color: var(--theme-green); }
+html[data-console-theme="dark"] .store-dialog .store-code-box { border-color: color-mix(in srgb, var(--theme-green) 38%, var(--theme-line)); color: var(--theme-text); background: color-mix(in srgb, var(--theme-green) 11%, var(--theme-surface)); }
+html[data-console-theme="dark"] .store-dialog .store-code-box > label { color: var(--theme-green); }
+html[data-console-theme="dark"] .store-dialog .store-qr-code { border-color: var(--theme-line); background: #fff; }
+html[data-console-theme="dark"] .store-dialog .modal-actions { border-top-color: var(--theme-line); }
+
+/* Reminder is rendered through a body portal; use the html theme marker. */
+html[data-console-theme="dark"] .modal.compact-dialog.announcement-reminder {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+html[data-console-theme="dark"] .announcement-reminder .modal-heading,
+html[data-console-theme="dark"] .announcement-reminder .announcement-reminder-actions { border-color: var(--theme-line); }
+html[data-console-theme="dark"] .announcement-reminder-meta,
+html[data-console-theme="dark"] .announcement-reminder-entry,
+html[data-console-theme="dark"] .announcement-reminder-meta > span { color: var(--theme-muted); }
+html[data-console-theme="dark"] .announcement-reminder-entry > h3 { color: var(--theme-text); }
+html[data-console-theme="dark"] .announcement-reminder-link { color: var(--theme-accent); }
+
+/* The announcement center uses <dialog> in the browser top layer, outside
+   the console shell. Theme remains active via the html data attribute. */
+html[data-console-theme="dark"] .announcement-popover {
+  border-color: var(--theme-line);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .48), 0 3px 12px rgba(0, 0, 0, .28);
+}
+html[data-console-theme="dark"] .announcement-popover::backdrop { background: rgba(0, 0, 0, .64); }
+html[data-console-theme="dark"] .ac-heading { border-bottom-color: var(--theme-line); }
+html[data-console-theme="dark"] .ac-brand h2,
+html[data-console-theme="dark"] .announcement-popover-row strong,
+html[data-console-theme="dark"] .announcement-popover-detail > h3,
+html[data-console-theme="dark"] .announcement-popover-detail .announcement-content > :is(h1,h2,h3):first-child,
+html[data-console-theme="dark"] .ac-empty h3 { color: var(--theme-text); }
+html[data-console-theme="dark"] .ac-brand p,
+html[data-console-theme="dark"] .ac-close,
+html[data-console-theme="dark"] .ac-index > h3,
+html[data-console-theme="dark"] .ac-row-meta,
+html[data-console-theme="dark"] .ac-summary,
+html[data-console-theme="dark"] .ac-article-meta,
+html[data-console-theme="dark"] .ac-empty p { color: var(--theme-muted); }
+html[data-console-theme="dark"] .ac-mark,
+html[data-console-theme="dark"] .ac-article-meta > span { color: var(--theme-accent); background: var(--theme-accent-soft); }
+html[data-console-theme="dark"] .ac-read-all,
+html[data-console-theme="dark"] .ac-unread,
+html[data-console-theme="dark"] .ac-empty svg { color: var(--theme-accent); }
+html[data-console-theme="dark"] .ac-index { border-color: var(--theme-line); background: var(--theme-bg); }
+html[data-console-theme="dark"] .ac-actions button:hover { background: var(--theme-hover); }
+html[data-console-theme="dark"] .announcement-popover-row { color: var(--theme-text); }
+html[data-console-theme="dark"] .announcement-popover-row:hover { background: var(--theme-hover); }
+html[data-console-theme="dark"] .announcement-popover-row[aria-current="true"] { border-color: var(--theme-line); background: var(--theme-raised); box-shadow: none; }
+html[data-console-theme="dark"] .announcement-popover-detail { color: var(--theme-text); }
+html[data-console-theme="dark"] .announcement-popover-detail .announcement-content,
+html[data-console-theme="dark"] .announcement-extra,
+html[data-console-theme="dark"] .ac-extra { color: var(--theme-muted); }
+html[data-console-theme="dark"] .announcement-content h1,
+html[data-console-theme="dark"] .announcement-content h2,
+html[data-console-theme="dark"] .announcement-content h3,
+html[data-console-theme="dark"] .announcement-content h4 { color: var(--theme-text); }
+html[data-console-theme="dark"] .announcement-content a { color: var(--theme-accent); }
+html[data-console-theme="dark"] .announcement-content pre { border-color: var(--theme-line); background: var(--theme-bg); }
+html[data-console-theme="dark"] .announcement-content code { color: var(--theme-accent); }
+html[data-console-theme="dark"] .announcement-content blockquote { border-left-color: var(--theme-accent); color: var(--theme-muted); }
+html[data-console-theme="dark"] .announcement-content table { color: var(--theme-text); }
+html[data-console-theme="dark"] .ac-extra { border-left-color: var(--theme-accent); background: var(--theme-raised); }
+html[data-console-theme="dark"] .ac-index ul,
+html[data-console-theme="dark"] .announcement-popover-detail { scrollbar-color: var(--theme-line) transparent; }
+
+/* Keep each admin-authored banner's selected identity/contrast: it is a
+   deliberate full-bleed notice rather than a page surface. */
+

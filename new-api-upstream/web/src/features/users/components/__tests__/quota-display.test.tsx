@@ -119,6 +119,59 @@ function QuotaTable(props: { remaining: number; used: number }) {
   )
 }
 
+function GiftQuotaTable(props: { remaining: number }) {
+  const columns = useUsersColumns().filter(
+    (column) => column.id === 'gift_quota_available'
+  )
+  const table = useReactTable({
+    columns,
+    data: [
+      {
+        id: 1,
+        username: 'test',
+        display_name: '',
+        role: 1,
+        status: 1,
+        quota: 0,
+        gift_quota_available: props.remaining,
+        used_quota: 0,
+        request_count: 0,
+        group: 'default',
+      } as User,
+    ],
+    getCoreRowModel: getCoreRowModel(),
+  })
+  return (
+    <table>
+      <thead>
+        {table.getHeaderGroups().map((group) => (
+          <tr key={group.id}>
+            {group.headers.map((header) => (
+              <th key={header.id}>
+                {flexRender(
+                  header.column.columnDef.header,
+                  header.getContext()
+                )}
+              </th>
+            ))}
+          </tr>
+        ))}
+      </thead>
+      <tbody>
+        {table.getRowModel().rows.map((row) => (
+          <tr key={row.id}>
+            {row.getVisibleCells().map((cell) => (
+              <td key={cell.id}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   useSystemConfigStore
@@ -173,6 +226,18 @@ it('shows balance above secondary usage text and opens quota details on click', 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   )
   expect(trigger).toHaveFocus()
+})
+
+it('shows a separate gift balance column using the configured quota currency', () => {
+  render(
+    <I18nextProvider i18n={i18n}>
+      <GiftQuotaTable remaining={1900} />
+    </I18nextProvider>
+  )
+  expect(
+    screen.getByRole('columnheader', { name: 'Gift Balance ($)' })
+  ).toBeInTheDocument()
+  expect(screen.getByRole('cell')).toHaveTextContent('0.0038')
 })
 
 it.each([0, 500000])(
