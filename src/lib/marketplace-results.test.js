@@ -11,9 +11,9 @@ test('all models inherit the same selected-group probe success rate and recent t
     success_series: [point(95, 100), point(93, 0), point(91, 50)] });
   assert.deepEqual(result, { rate: 97.14, bars: [null, null, null, 50, 0, 100] });
 });
-test('fully excluded groups display the default rate without inventing successful probe bars', () => {
+test('fully excluded groups display default 100% rate with a full green trend', () => {
   assert.deepEqual(readGroupTrend({ excluded: true, summary: { success_rate: 0 }, success_series: [point(95, 0)] }),
-    { rate: 100, bars: [null, null, null, null, null, null], excluded: true });
+    { rate: 100, bars: [100, 100, 100, 100, 100, 100], excluded: true });
 });
 test('fixed expression tiers use the per-call badge and group price, not the expression storage mode', () => {
   const model = { groups: ['trial'], groupRatios: { trial: 0.05 },

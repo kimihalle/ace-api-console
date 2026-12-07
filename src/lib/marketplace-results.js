@@ -7,7 +7,7 @@ const validRate = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 &
 // This avoids suggesting model-specific telemetry when only group probes are
 // available in the page's canonical status request.
 export function readGroupTrend(data) {
-  if (data?.excluded === true) return { rate: 100, bars: Array(groupTrendBarCount).fill(null), excluded: true };
+  if (data?.excluded === true) return { rate: 100, bars: Array(groupTrendBarCount).fill(100), excluded: true };
   const rate = data?.summary?.success_rate;
   const start = Number(data?.window_start), end = Number(data?.window_end);
   if (!validRate(rate) || !Number.isFinite(start) || start <= 0 || !Number.isFinite(end) || end < start ||

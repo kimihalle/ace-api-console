@@ -15,8 +15,9 @@ export default function ModelHealth({ model, metric: selectedMetric, scope, metr
   const buckets = excluded ? [] : probes
     ? healthProbeSamples(metric, displayStart, metrics?.window_end)
     : healthDisplayBuckets(metric, displayStart, metrics?.window_end, interval);
+  const excludedBucketCount = Math.min(256, Math.max(1, Math.floor(Number(metrics?.sample_limit) || 96)));
   const displayBuckets = excluded
-    ? Array.from({ length: 6 }, (_, index) => ({ ts: index, rate: null }))
+    ? Array.from({ length: excludedBucketCount }, (_, index) => ({ ts: index, rate: 100 }))
     : buckets.length ? buckets : probes ? [] : Array.from({ length: 8 }, (_, index) => ({ ts: index, rate: null }));
   const rate = excluded ? 100 : metric?.success_rate;
   const hasData = excluded || rate != null && Number.isFinite(Number(rate)) && buckets.some((bucket) => bucket.rate != null);
