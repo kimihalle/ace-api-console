@@ -150,6 +150,12 @@
 .console-shell[data-theme="dark"] .model-marketplace .mpr-results .mpr-toggle:hover {
   border-color: var(--theme-accent); color: var(--theme-accent); background: var(--theme-hover);
 }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-card.is-active { border-color: var(--theme-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent) 14%, transparent); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-detail-drawer { border-color: var(--theme-line); color: var(--theme-text); background: var(--theme-surface); box-shadow: -14px 0 38px rgba(0, 0, 0, .32); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-drawer-header { border-color: var(--theme-line); background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-drawer-header h2 { color: var(--theme-text); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-drawer-close { border-color: var(--theme-line); color: var(--theme-muted); background: var(--theme-raised); }
+.console-shell[data-theme="dark"] .model-marketplace .mpr-drawer-close:hover { border-color: var(--theme-accent); color: var(--theme-accent); background: var(--theme-hover); }
 .console-shell[data-theme="dark"] .model-marketplace .mpr-pricing-details { border-color: var(--theme-line); }
 .console-shell[data-theme="dark"] .model-marketplace .mpr-pricing-details dd b { color: var(--theme-accent); }
 .console-shell[data-theme="dark"] .model-marketplace .mpr-bars i { background: #454b56; }

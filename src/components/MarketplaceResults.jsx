@@ -1,6 +1,6 @@
-import { Fragment, useId } from 'react';
+import { Fragment, useEffect, useId, useRef } from 'react';
 import CopyIconButton from './CopyIconButton.jsx';
-import { ChevronDown } from './icons.jsx';
+import { ChevronDown, ChevronLeft, ChevronRight, X } from './icons.jsx';
 import VendorIcon from './VendorIcon.jsx';
 import GroupRatioBadge from './GroupRatioBadge.jsx';
 import { useLanguage } from '../lib/use-language.js';
@@ -50,8 +50,48 @@ function billingPill(method, kind) {
 export default function MarketplaceResults({ view, models, group, status, ratio, endpoints, copied, onCopy, expanded, onExpand, groupTrend }) {
   const { t } = useLanguage();
   const prefix = useId();
+  const drawerRef = useRef(null);
+  const openerRef = useRef(null);
+  const drawerOpen = view === 'grid' && Boolean(expanded);
   const groupAvailability = readGroupTrend(groupTrend?.data);
   const healthFallback = t(groupTrend?.error ? '暂不可用' : groupTrend?.loading ? '读取中' : '暂无数据');
+  useEffect(() => {
+    if (!drawerOpen || !drawerRef.current) return undefined;
+    const drawer = drawerRef.current;
+    const closeButton = drawer.querySelector('.mpr-drawer-close');
+    closeButton?.focus();
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = 'hidden';
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        onExpand('');
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = drawer.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      root.style.overflow = previousOverflow;
+    };
+  }, [drawerOpen, onExpand]);
+  useEffect(() => {
+    if (drawerOpen) return;
+    const opener = openerRef.current;
+    openerRef.current = null;
+    if (opener?.isConnected) opener.focus();
+  }, [drawerOpen]);
   if (!models.length) return null;
   const grid = view === 'grid';
   const rows = models.map((model, index) => {
@@ -68,9 +108,17 @@ export default function MarketplaceResults({ view, models, group, status, ratio,
     const open = expanded === name, detailId = prefix + '-' + index;
     const copy = <CopyIconButton className="mpr-copy" copied={copied === name} onClick={() => onCopy(name)}
       label={t('复制模型名称 {v0}', { v0: name })} title={t('复制模型名称')} />;
+    const drawerId = prefix + '-drawer-' + index;
+    const toggleLabel = open ? '关闭详情' : '查看详情';
     const actions = <div className="mpr-actions"><button type="button" className="mpr-button mpr-toggle" aria-expanded={open}
-      aria-controls={open ? detailId : undefined} aria-label={t(open ? '收起' : '查看详情') + ' · ' + name}
-      title={t(open ? '收起' : '查看详情')} onClick={() => onExpand(open ? '' : name)}><ChevronDown size={14} aria-hidden="true" /></button></div>;
+      aria-controls={open ? (grid ? drawerId : detailId) : undefined} aria-label={t(toggleLabel) + ' · ' + name}
+      title={t(toggleLabel)} onClick={(event) => {
+        if (!open) openerRef.current = event.currentTarget;
+        onExpand(open ? '' : name);
+      }}>
+      {grid ? (open ? <ChevronLeft size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />)
+        : <ChevronDown size={14} aria-hidden="true" />}
+    </button></div>;
     const identity = <><div className="mpr-name"><strong title={name}>{name}</strong>{copy}</div>
       <small className="mpr-subname" aria-hidden="true" title={name}>{name}</small>
       <span className="mpr-tags"><span>{t(kindLabels[marketModelKind(model)])}</span>{method !== '—' && methodPill()}
@@ -83,10 +131,22 @@ export default function MarketplaceResults({ view, models, group, status, ratio,
       <Availability metric={groupAvailability} fallback={healthFallback} t={t} />,
     ];
     const details = open && <PriceDetails id={detailId} pricing={pricing} protocols={protocols} ratio={ratio} t={t} />;
-    if (grid) return <article className="mpr-card" key={name}>
-      <header>{identity}</header><dl className="mpr-card-values">{cells.map((cell, i) => <div key={fields[i + 1]}><dt>{t(fields[i + 1])}</dt><dd>{cell}</dd></div>)}</dl>
-      <footer>{actions}</footer>{details}
-    </article>;
+    if (grid) return <Fragment key={name}>
+      <article className={'mpr-card' + (open ? ' is-active' : '')}>
+        <header>{identity}</header><dl className="mpr-card-values">{cells.map((cell, i) => <div key={fields[i + 1]}><dt>{t(fields[i + 1])}</dt><dd>{cell}</dd></div>)}</dl>
+        <footer>{actions}</footer>
+      </article>
+      {open && <>
+        <button type="button" className="mpr-drawer-scrim" aria-label={t('关闭详情')} onClick={() => onExpand('')} />
+        <aside ref={drawerRef} className="mpr-detail-drawer" id={drawerId} role="dialog" aria-modal="true" aria-labelledby={drawerId + '-title'}>
+          <header className="mpr-drawer-header">
+            <div><span>{t('模型详情')}</span><h2 id={drawerId + '-title'} title={name}>{name}</h2></div>
+            <button type="button" className="mpr-drawer-close" aria-label={t('关闭详情')} title={t('关闭详情')} onClick={() => onExpand('')}><X size={18} aria-hidden="true" /></button>
+          </header>
+          <div className="mpr-drawer-content">{details}</div>
+        </aside>
+      </>}
+    </Fragment>;
     return <Fragment key={name}><tr className={'mpr-row' + (open ? ' mpr-open' : '')}>
       <th scope="row">{identity}</th>{cells.map((cell, i) => <td key={fields[i + 1]} data-label={t(fields[i + 1])}>{cell}</td>)}<td>{actions}</td>
     </tr>{details && <tr className="mpr-details-row"><td colSpan={fields.length}>{details}</td></tr>}</Fragment>;
