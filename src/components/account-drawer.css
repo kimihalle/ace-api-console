@@ -1,9 +1,9 @@
 .account-drawer-backdrop { position: fixed; z-index: 1300; inset: 0; display: flex; justify-content: flex-end; background: rgba(28, 29, 28, .42); backdrop-filter: blur(2px); animation: account-drawer-fade .16s ease-out both; }
 .account-drawer-panel { display: flex; width: min(500px, 92vw); height: 100%; flex-direction: column; overflow: hidden; border-left: 1px solid var(--line); color: var(--ink); background: var(--paper); box-shadow: -18px 8px 54px rgba(36, 29, 24, .2); animation: account-drawer-slide .2s cubic-bezier(.2,.75,.25,1) both; }
-.account-drawer-topbar { display: flex; min-height: 74px; flex: 0 0 auto; align-items: center; justify-content: space-between; padding: 12px 18px 12px 24px; color: #f5f5f2; background: #252622; }
+.account-drawer-topbar { display: flex; min-height: 74px; flex: 0 0 auto; align-items: center; justify-content: space-between; padding: 12px 18px 12px 24px; border-bottom: 1px solid var(--line); color: var(--ink); background: var(--soft); }
 .account-drawer-topbar > span { font-size: 14px; font-weight: 650; letter-spacing: .02em; }
-.account-drawer-close { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; color: inherit; background: transparent; cursor: pointer; }
-.account-drawer-close:hover { background: rgba(255,255,255,.1); }
+.account-drawer-close { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: var(--paper); cursor: pointer; }
+.account-drawer-close:hover { border-color: var(--accent); color: var(--accent-deep); background: var(--accent-pale); }
 .account-drawer-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 26px 28px; scrollbar-color: #c8c3bc transparent; scrollbar-width: thin; }
 .account-drawer-identity { display: flex; align-items: center; gap: 14px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
 .account-drawer-avatar { width: 56px; height: 56px; flex: 0 0 auto; font-size: 21px; }
@@ -20,7 +20,7 @@
 .account-drawer-primary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 20px; }
 .account-drawer-primary-actions button, .account-drawer-footer button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--paper); font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .15s ease; }
 .account-drawer-primary-actions button:hover, .account-drawer-footer button:hover { border-color: var(--accent); transform: translateY(-1px); }
-.account-drawer-primary-actions .account-drawer-topup { border-color: #272823; color: #fff; background: #272823; }
+.account-drawer-primary-actions .account-drawer-topup { border-color: var(--accent); color: #fff; background: var(--accent); }
 .account-drawer-primary-actions .account-drawer-topup:hover { border-color: var(--accent-deep); background: var(--accent-deep); }
 .account-drawer-nav { display: grid; gap: 3px; margin-top: 25px; padding-top: 16px; border-top: 1px solid var(--line); }
 .account-drawer-nav button { display: flex; min-height: 48px; align-items: center; gap: 15px; padding: 0 11px; border: 0; border-radius: 8px; color: var(--ink); background: transparent; text-align: left; font-size: 14px; cursor: pointer; }
