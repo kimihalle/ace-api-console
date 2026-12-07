@@ -2,6 +2,18 @@
 
 新站点推荐：[自动部署项目和 MySQL](DEPLOY-AUTO-MYSQL.md)，运行 `bash scripts/deploy.sh --fresh-mysql` 自动建库、生成密码及配置权限。日常操作使用 `bash scripts/compose.sh`，备份使用 `bash scripts/backup.sh`。
 
+## 服务器更新（自带 MySQL 部署）
+
+在 `/opt/ace-api` 更新服务器时，使用项目脚本加载 `.env.mysql` 和 `docker-compose.mysql.yml`：
+
+```bash
+cd /opt/ace-api
+git pull --ff-only origin main
+bash scripts/deploy.sh --build
+```
+
+查看状态或日志也使用 `bash scripts/compose.sh ps`、`bash scripts/compose.sh logs --tail=100 mysql new-api`。**不要**用 `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` 更新自带 MySQL 部署；这会漏加载 MySQL 配置，导致 `mysql` 显示为 orphan，后端可能连到错误的数据库。也不要用 `--remove-orphans`、`--fresh-mysql` 或 `down -v` 清理现有数据库/数据卷。脚本会复用现有 `.env.mysql` 和数据库卷；如果缺少凭据文件会停止提示，不要重新生成密码。
+
 本地直接使用 Docker Compose 时，后端会把未显式配置的会话/加密密钥首次生成并保存在 `new_api_data` 持久卷中，重建或重启不会让浏览器会话失效。不要用 `docker compose down -v` 删除该卷。生产部署仍应在 `.env` 中配置固定的 `SESSION_SECRET` 和 `CRYPTO_SECRET`。
 
 Linux 宝塔域名、HTTPS 和传统 SQLite 部署：[部署文档](DEPLOY-BAOTA.md)。自动 MySQL 部署由脚本加载所需的全部 Compose 文件。

@@ -53,9 +53,17 @@ bash scripts/compose.sh restart new-api
 bash scripts/backup.sh
 
 # 备份成功后，更新代码和镜像
-git pull --ff-only
+git pull --ff-only origin main
 bash scripts/deploy.sh --build
 ```
+
+在 `/opt/ace-api` 上也可以直接复制执行：
+
+```bash
+cd /opt/ace-api && git pull --ff-only origin main && bash scripts/deploy.sh --build
+```
+
+不要用 `docker compose -f docker-compose.yml -f docker-compose.prod.yml up ...` 替代上述脚本：它没有加载 `docker-compose.mysql.yml` 和 `.env.mysql`。如果看到 `ace-api-mysql-1` 被报告为 orphan，**不要**加 `--remove-orphans`；改用本节脚本入口，让 Compose 重新纳管现有数据库服务。
 
 健康检查失败时脚本返回错误，查看日志处理。MySQL 使用 `mysql_data` 数据卷，应用 `/data` 继续使用原来的 `new_api_data` 数据卷；宿主机原有 MySQL 服务无需卸载或关闭。
 
