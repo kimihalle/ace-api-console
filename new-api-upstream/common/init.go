@@ -50,6 +50,7 @@ func InitEnv() {
 	DefaultLanguage = os.Getenv("DEFAULT_LANGUAGE")
 	SetLogLanguage(DefaultLanguage)
 
+	SessionSecretWasGenerated = false
 	if os.Getenv("SESSION_SECRET") != "" {
 		ss := os.Getenv("SESSION_SECRET")
 		if ss == "random_string" {
@@ -58,6 +59,13 @@ func InitEnv() {
 		} else {
 			SessionSecret = ss
 		}
+	} else if secretFile := os.Getenv("SESSION_SECRET_FILE"); secretFile != "" {
+		secret, created, err := LoadOrCreatePersistentSecret(secretFile)
+		if err != nil {
+			log.Fatalf("load persistent SESSION_SECRET: %v", err)
+		}
+		SessionSecret = secret
+		SessionSecretWasGenerated = created
 	}
 	if os.Getenv("CRYPTO_SECRET") != "" {
 		CryptoSecret = os.Getenv("CRYPTO_SECRET")

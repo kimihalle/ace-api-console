@@ -582,6 +582,19 @@ func TestChannelHealthProbeToPublicSummary(t *testing.T) {
 	require.Len(t, response.Data.SuccessSeries, 2, "record-count mode must include real checks older than eight hours")
 	require.Equal(t, 100.0, response.Data.SuccessSeries[0].SuccessRate)
 	require.Equal(t, 0.0, response.Data.SuccessSeries[1].SuccessRate)
+	monitorSetting := operation_setting.GetMonitorSetting()
+	previousExcludedIDs := monitorSetting.ChannelTestExcludedIDs
+	t.Cleanup(func() { monitorSetting.ChannelTestExcludedIDs = previousExcludedIDs })
+	monitorSetting.ChannelTestExcludedIDs = []int{channel.Id}
+	excludedRecorder := httptest.NewRecorder()
+	excludedContext, _ := gin.CreateTestContext(excludedRecorder)
+	excludedContext.Request = httptest.NewRequest(http.MethodGet, "/api/perf-metrics/channel-health?group=default&limit=96", nil)
+	GetChannelHealthSummary(excludedContext)
+	monitorSetting.ChannelTestExcludedIDs = previousExcludedIDs
+	require.Equal(t, http.StatusOK, excludedRecorder.Code)
+	require.NoError(t, common.Unmarshal(excludedRecorder.Body.Bytes(), &response))
+	require.True(t, response.Data.Excluded)
+	require.NotContains(t, excludedRecorder.Body.String(), "channel_test_excluded_ids", "the public response must not leak exclusion IDs")
 	for _, query := range []string{"", "?group=not-configured", "?group=default&hours=0", "?group=default&hours=25", "?group=default&hours=bad", "?group=default&limit=0", "?group=default&limit=-1", "?group=default&limit=257", "?group=default&limit=bad"} {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)

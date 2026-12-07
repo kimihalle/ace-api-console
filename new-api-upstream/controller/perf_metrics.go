@@ -30,7 +30,8 @@ func GetChannelHealthSummary(c *gin.Context) {
 		}
 		hours = parsed
 	}
-	interval := int64(operation_setting.GetMonitorSetting().AutoTestChannelMinutes * 60)
+	monitorSetting := operation_setting.GetMonitorSetting()
+	interval := int64(monitorSetting.AutoTestChannelMinutes * 60)
 	if interval < 60 {
 		interval = 60
 	}
@@ -46,6 +47,11 @@ func GetChannelHealthSummary(c *gin.Context) {
 	} else {
 		result, err = model.QueryChannelHealth(group, hours, time.Now(), interval)
 	}
+	if err != nil {
+		common.ApiError(c, common.NewMessage("Database error, please contact the administrator"))
+		return
+	}
+	result.Excluded, err = model.IsChannelHealthGroupExcluded(group, monitorSetting.ChannelTestExcludedIDs)
 	if err != nil {
 		common.ApiError(c, common.NewMessage("Database error, please contact the administrator"))
 		return

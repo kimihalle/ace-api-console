@@ -349,6 +349,14 @@ func InitResources() error {
 	if err != nil {
 		return err
 	}
+	if common.SessionSecretWasGenerated {
+		revoked, err := model.RevokeAllActiveUserSessions("session_secret_persisted")
+		if err != nil {
+			common.FatalLog(common.LogText("failed to invalidate sessions from the previous ephemeral signing secret: %s", err.Error()))
+			return err
+		}
+		common.SysLog(common.LogText("persistent session secret initialized; invalidated %d sessions signed with the previous ephemeral secret", revoked))
+	}
 
 	perfmetrics.Init()
 

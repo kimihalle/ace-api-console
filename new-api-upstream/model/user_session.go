@@ -717,6 +717,28 @@ func RevokeAllUserSessions(userID int, reason string) (int64, error) {
 	return revokeUserSessions(userID, "", reason)
 }
 
+// RevokeAllActiveUserSessions invalidates every currently usable browser
+// session. It is used once when a legacy instance with an ephemeral signing
+// secret first migrates to a persistent secret; those refresh tokens can no
+// longer be verified and otherwise would occupy the active-session limit.
+func RevokeAllActiveUserSessions(reason string) (int64, error) {
+	var userIDs []int
+	if err := DB.Model(&UserSession{}).
+		Where("status = ? AND expires_at > ?", UserSessionStatusActive, time.Now().Unix()).
+		Distinct("user_id").Pluck("user_id", &userIDs).Error; err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, userID := range userIDs {
+		revoked, err := RevokeAllUserSessions(userID, reason)
+		total += revoked
+		if err != nil {
+			return total, err
+		}
+	}
+	return total, nil
+}
+
 func revokeUserSessions(userID int, excludedSID, reason string) (int64, error) {
 	if userID <= 0 {
 		return 0, ErrUserSessionInvalid

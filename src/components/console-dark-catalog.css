@@ -21,6 +21,7 @@
   border-color: var(--theme-line);
 }
 .console-shell[data-theme="dark"] .model-marketplace .mp-balance-note { background: var(--theme-surface); }
+.console-shell[data-theme="dark"] .model-marketplace .mp-sidebar-filter-scroll { scrollbar-color: var(--theme-line) transparent; }
 .console-shell[data-theme="dark"] .model-marketplace .mp-balance-note strong { color: var(--theme-text); }
 .console-shell[data-theme="dark"] .model-marketplace :is(.mp-filter-row + .mp-filter-row, .mp-sidebar-section + .mp-sidebar-section,
   .mp-sidebar-section + .mp-sidebar-balance, .mp-sidebar-balance + .mp-sidebar-section) { border-color: var(--theme-line); }

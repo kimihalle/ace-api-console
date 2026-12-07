@@ -36,6 +36,11 @@ var DefaultCollapseSidebar = false // default value of collapse sidebar
 
 var SessionSecret = uuid.New().String()
 var CryptoSecret = uuid.New().String()
+
+// SessionSecretWasGenerated is true only when InitEnv just created the first
+// persistent fallback secret. Existing refresh tokens were signed with an
+// unavailable ephemeral key in that migration case and cannot remain valid.
+var SessionSecretWasGenerated bool
 var SessionCookieSecure = false
 
 // DefaultLanguage is the DEFAULT_LANGUAGE environment variable: the language of

@@ -30,6 +30,7 @@ type ChannelHealthSummary struct {
 
 type ChannelHealthResult struct {
 	Source        string                `json:"source"`
+	Excluded      bool                  `json:"excluded,omitempty"`
 	Summary       *ChannelHealthSummary `json:"summary"`
 	SuccessSeries []ChannelHealthPoint  `json:"success_series"`
 	WindowStart   int64                 `json:"window_start"`
@@ -40,6 +41,48 @@ type ChannelHealthResult struct {
 }
 
 const MaxChannelHealthSamples = 256
+
+// IsChannelHealthGroupExcluded reports whether every channel assigned to a
+// route group (including wildcard "all" channels) is explicitly excluded from
+// scheduled and bulk health checks. It returns false when the group has no
+// channels, so an empty catalog is never mislabeled as an excluded group.
+func IsChannelHealthGroupExcluded(group string, excludedIDs []int) (bool, error) {
+	group = strings.TrimSpace(group)
+	if group == "" || len(excludedIDs) == 0 {
+		return false, nil
+	}
+	excluded := make(map[int]struct{}, len(excludedIDs))
+	for _, id := range excludedIDs {
+		if id > 0 {
+			excluded[id] = struct{}{}
+		}
+	}
+	if len(excluded) == 0 {
+		return false, nil
+	}
+	type channelGroupRef struct {
+		ID    int    `gorm:"column:id"`
+		Group string `gorm:"column:group"`
+	}
+	channels := make([]channelGroupRef, 0)
+	condition := "(" + channelGroupFilterCondition() + ") OR (" + channelGroupFilterCondition() + ")"
+	err := DB.Model(&Channel{}).
+		Select("id", commonGroupCol).
+		Where(condition, channelGroupFilterPattern(group), channelGroupFilterPattern("all")).
+		Find(&channels).Error
+	if err != nil {
+		return false, err
+	}
+	if len(channels) == 0 {
+		return false, nil
+	}
+	for _, channel := range channels {
+		if _, ok := excluded[channel.ID]; !ok {
+			return false, nil
+		}
+	}
+	return true, nil
+}
 
 func RecordChannelHealthCheck(channel *Channel, checkedAt int64, success bool, latencyMs int64) error {
 	if channel == nil || channel.Id <= 0 || checkedAt <= 0 {

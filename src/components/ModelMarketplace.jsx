@@ -144,35 +144,37 @@ export default function ModelMarketplace({ models, groups, catalog, quota, giftQ
           : <div className="mp-layout">
               <aside className="mp-sidebar" aria-label={t("模型筛选")}>
                 {balanceTabs}
-                <section className="mp-sidebar-section mp-group-section">
-                  <label className="mp-side-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label={t("搜索分组")} placeholder={t("搜索分组")} value={groupSearch} onChange={(event) => setGroupSearch(event.target.value)} />{groupSearch && <button type="button" aria-label={t("清除搜索")} onClick={() => setGroupSearch('')}><X size={13} /></button>}</label>
-                  <div className="mp-side-heading"><h2>{t("可用分组")}</h2><span>{groupOptions.length}</span></div>
-                  <div className="mp-route-list" aria-label={t("线路分组")}>
-                    {visibleGroups.map((item) => {
-                      const count = filterMarketModels(models, { group: item.value }).length;
-                      const groupRatio = configuredGroupRatio(catalog.group_ratio, item.value);
-                      const brands = routeVendors.get(item.value) || [];
-                      const brandLabel = brands.length ? t("厂商：{v0}", { v0: brands.map((brand) => brand.name).join('、') }) : t("暂无可用模型");
-                      return <button type="button" key={item.value} className={`mp-route ${selectedGroup === item.value ? 'selected' : ''}`} aria-pressed={selectedGroup === item.value} title={`${item.label} · ${brandLabel}`} onClick={() => { setGroup(item.value); setVendor(''); setKind('all'); }}>
-                        <span className="mp-route-brands" aria-hidden="true">{brands.length
-                          ? <>{brands.slice(0, 3).map((brand) => <span className="mp-route-brand" key={`${brand.name}-${brand.icon}`} title={brand.name}><VendorIcon name={brand.icon} fallback={brand.name.slice(0, 1)} size={14} /></span>)}{brands.length > 3 && <span className="mp-route-brand mp-route-brand-more">+{brands.length - 3}</span>}</>
-                          : <span className="mp-route-brand"><Layers3 size={13} /></span>}</span>
-                        <strong className="mp-group-name">{item.label}</strong><small className="mp-group-count" aria-label={t("{count} 个模型", { count })}>{count}</small>
-                        <GroupRatioBadge value={groupRatio} className="mp-group-rate" />
-                      </button>;
-                    })}
-                    {!visibleGroups.length && <div className="mp-sidebar-empty">{t("没有匹配的分组")}</div>}
-                  </div>
-                </section>
-                <section className="mp-sidebar-section mp-provider-section">
-                  <div className="mp-side-heading"><h2>{t("可用厂商")}</h2><span>{directory.vendors.length}</span></div>
-                  <label className="mp-side-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label={t("搜索厂商")} placeholder={t("搜索厂商")} value={vendorSearch} onChange={(event) => setVendorSearch(event.target.value)} />{vendorSearch && <button type="button" aria-label={t("清除搜索")} onClick={() => setVendorSearch('')}><X size={13} /></button>}</label>
-                  <div className="mp-provider-list" aria-label={t("厂商")}>
-                    <button type="button" className={`mp-provider ${!vendor ? 'selected' : ''}`} aria-pressed={!vendor} onClick={() => setVendor('')}><span className="mp-provider-icon all"><Grid2X2 size={15} /></span><span className="mp-provider-name">{t("全部厂商")}</span><span className="mp-provider-count">{directory.modelCount}</span></button>
-                    {visibleVendors.map((item) => <button type="button" key={item.name} className={`mp-provider ${vendor === item.name ? 'selected' : ''}`} aria-pressed={vendor === item.name} onClick={() => chooseVendor(item)}><span className="mp-provider-icon"><VendorIcon name={item.icon} fallback={item.name.slice(0, 1)} size={16} /></span><span className="mp-provider-name" title={item.name}>{item.name}</span><span className="mp-provider-count">{item.count}</span></button>)}
-                    {!visibleVendors.length && <div className="mp-sidebar-empty">{t(vendorTerm ? "没有匹配的厂商" : "暂无可用厂商")}</div>}
-                  </div>
-                </section>
+                <div className="mp-sidebar-filter-scroll">
+                  <section className="mp-sidebar-section mp-group-section">
+                    <label className="mp-side-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label={t("搜索分组")} placeholder={t("搜索分组")} value={groupSearch} onChange={(event) => setGroupSearch(event.target.value)} />{groupSearch && <button type="button" aria-label={t("清除搜索")} onClick={() => setGroupSearch('')}><X size={13} /></button>}</label>
+                    <div className="mp-side-heading"><h2>{t("可用分组")}</h2><span>{groupOptions.length}</span></div>
+                    <div className="mp-route-list" aria-label={t("线路分组")}>
+                      {visibleGroups.map((item) => {
+                        const count = filterMarketModels(models, { group: item.value }).length;
+                        const groupRatio = configuredGroupRatio(catalog.group_ratio, item.value);
+                        const brands = routeVendors.get(item.value) || [];
+                        const brandLabel = brands.length ? t("厂商：{v0}", { v0: brands.map((brand) => brand.name).join('、') }) : t("暂无可用模型");
+                        return <button type="button" key={item.value} className={`mp-route ${selectedGroup === item.value ? 'selected' : ''}`} aria-pressed={selectedGroup === item.value} title={`${item.label} · ${brandLabel}`} onClick={() => { setGroup(item.value); setVendor(''); setKind('all'); }}>
+                          <span className="mp-route-brands" aria-hidden="true">{brands.length
+                            ? <>{brands.slice(0, 3).map((brand) => <span className="mp-route-brand" key={`${brand.name}-${brand.icon}`} title={brand.name}><VendorIcon name={brand.icon} fallback={brand.name.slice(0, 1)} size={14} /></span>)}{brands.length > 3 && <span className="mp-route-brand mp-route-brand-more">+{brands.length - 3}</span>}</>
+                            : <span className="mp-route-brand"><Layers3 size={13} /></span>}</span>
+                          <strong className="mp-group-name">{item.label}</strong><small className="mp-group-count" aria-label={t("{count} 个模型", { count })}>{count}</small>
+                          <GroupRatioBadge value={groupRatio} className="mp-group-rate" />
+                        </button>;
+                      })}
+                      {!visibleGroups.length && <div className="mp-sidebar-empty">{t("没有匹配的分组")}</div>}
+                    </div>
+                  </section>
+                  <section className="mp-sidebar-section mp-provider-section">
+                    <div className="mp-side-heading"><h2>{t("可用厂商")}</h2><span>{directory.vendors.length}</span></div>
+                    <label className="mp-side-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label={t("搜索厂商")} placeholder={t("搜索厂商")} value={vendorSearch} onChange={(event) => setVendorSearch(event.target.value)} />{vendorSearch && <button type="button" aria-label={t("清除搜索")} onClick={() => setVendorSearch('')}><X size={13} /></button>}</label>
+                    <div className="mp-provider-list" aria-label={t("厂商")}>
+                      <button type="button" className={`mp-provider ${!vendor ? 'selected' : ''}`} aria-pressed={!vendor} onClick={() => setVendor('')}><span className="mp-provider-icon all"><Grid2X2 size={15} /></span><span className="mp-provider-name">{t("全部厂商")}</span><span className="mp-provider-count">{directory.modelCount}</span></button>
+                      {visibleVendors.map((item) => <button type="button" key={item.name} className={`mp-provider ${vendor === item.name ? 'selected' : ''}`} aria-pressed={vendor === item.name} onClick={() => chooseVendor(item)}><span className="mp-provider-icon"><VendorIcon name={item.icon} fallback={item.name.slice(0, 1)} size={16} /></span><span className="mp-provider-name" title={item.name}>{item.name}</span><span className="mp-provider-count">{item.count}</span></button>)}
+                      {!visibleVendors.length && <div className="mp-sidebar-empty">{t(vendorTerm ? "没有匹配的厂商" : "暂无可用厂商")}</div>}
+                    </div>
+                  </section>
+                </div>
               </aside>
               <div className="mp-catalog">
                 <header className="mp-route-detail">

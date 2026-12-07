@@ -498,6 +498,27 @@ func TestRevokeUserSessionsReturnsCumulativeProgressAndSupportsRetry(t *testing.
 	assert.Zero(t, activeCount)
 }
 
+func TestRevokeAllActiveUserSessionsAfterSigningSecretRotation(t *testing.T) {
+	setupUserSessionTest(t)
+	now := time.Now().Unix()
+	createUserSessionTestUser(t, 1018, 1)
+	createUserSessionTestUser(t, 1019, 1)
+	rows := []UserSession{
+		*newTestUserSession("secret-rotation-a", 1018, now),
+		*newTestUserSession("secret-rotation-b", 1019, now),
+		*newTestUserSession("secret-rotation-expired", 1019, now-1000),
+	}
+	rows[2].ExpiresAt = now - 1
+	require.NoError(t, DB.Create(&rows).Error)
+
+	revoked, err := RevokeAllActiveUserSessions("session_secret_persisted")
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), revoked)
+	var active int64
+	require.NoError(t, DB.Model(&UserSession{}).Where("status = ? AND expires_at > ?", UserSessionStatusActive, now).Count(&active).Error)
+	assert.Zero(t, active)
+}
+
 func TestDeleteExpiredUserSessionsLoopsInChunksAndRechecksPredicate(t *testing.T) {
 	setupUserSessionTest(t)
 	now := time.Now().Unix()

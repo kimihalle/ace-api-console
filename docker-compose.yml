@@ -10,6 +10,9 @@ services:
       TZ: Asia/Shanghai
       DEFAULT_LANGUAGE: zh-CN
       SESSION_COOKIE_SECURE: "false"
+      # Keep browser sessions valid across rebuilds. The default CRYPTO_SECRET
+      # falls back to this same stable secret; the file lives only in the volume.
+      SESSION_SECRET_FILE: /data/.session_secret
       # Empty SQL_DSN retains the existing SQLite deployment.
       SQL_DSN: ${SQL_DSN:-}
       LOG_SQL_DSN: ${LOG_SQL_DSN:-}

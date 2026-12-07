@@ -173,7 +173,8 @@
 .mp-balance-tabs button:disabled { color: #77736d; cursor: default; }
 .mp-balance-tabs button:disabled .mp-balance-icon { color: inherit; background: transparent; }
 .mp-balance-hint { margin: 8px 4px 0; color: #8d8278; font-size: 10px; line-height: 1.5; }
-.mp-sidebar-balance + .mp-group-section { margin-top: 10px; padding-top: 0; border-top: 0; }
+.mp-sidebar-balance + .mp-sidebar-filter-scroll { margin-top: 10px; }
+.mp-sidebar-filter-scroll { min-width: 0; }
 .mp-side-search { display: flex; min-width: 0; height: 33px; align-items: center; gap: 7px; margin: 8px 0; padding: 0 8px; border: 1px solid #e8e2da; border-radius: 7px; color: #8b847b; background: #fffefa; }
 .mp-side-search:focus-within { border-color: #cf9d89; box-shadow: 0 0 0 2px rgba(217, 118, 87, .09); }
 .mp-side-search input { width: 100%; min-width: 0; padding: 5px 0; border: 0; outline: 0; color: #403a34; background: transparent; font-size: 10px; }
@@ -439,6 +440,7 @@
   .mp-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .mp-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 12px 0; border-right: 0; border-bottom: 1px solid var(--mp-line); }
   .mp-sidebar-balance { grid-column: 1 / -1; }
+  .mp-sidebar-filter-scroll { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
   .mp-sidebar-section + .mp-sidebar-section,
   .mp-sidebar-section + .mp-sidebar-balance,
   .mp-sidebar-balance + .mp-sidebar-section { margin-top: 0; padding-top: 0; border-top: 0; }
@@ -449,17 +451,16 @@
   .mp-page-intro { align-items: flex-start; }
 }
 /* On wide catalog layouts, keep the filters in view while the document scrolls.
-   Group and vendor lists are separate scroll regions; their labels and search
-   controls stay outside those regions so one list cannot move the other. */
+   Groups and providers share one scroll region so neither list is squeezed into
+   a separate short viewport. */
 @container mp-market (min-width: 946px) {
   .mp-sidebar {
     position: sticky;
     top: calc(var(--mp-sticky-header-height, 62px) + var(--site-banner-height, 0px) + 12px);
     align-self: start;
   }
-  .mp-route-list,
-  .mp-provider-list {
-    max-height: clamp(120px, calc((100dvh - 460px) / 2), 340px);
+  .mp-sidebar-filter-scroll {
+    max-height: clamp(220px, calc(100dvh - 260px), 700px);
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
@@ -468,9 +469,10 @@
   }
 }
 /* Disable sticky positioning only when the compacted sidebar itself cannot fit
-   below the sticky header. Keep the left-side lists independently scrollable. */
+   below the sticky header. Let the document scroll naturally at this height. */
 @media (max-height: 560px) {
   .mp-sidebar { position: static; }
+  .mp-sidebar-filter-scroll { max-height: none; overflow: visible; }
 }
 @media (max-width: 980px) {
   .model-marketplace { --mp-sticky-header-height: 62px; }
@@ -501,12 +503,13 @@
 }
 @container mp-market (max-width: 580px) {
   .mp-sidebar { display: block; padding: 11px 0; }
+  .mp-sidebar-filter-scroll { display: block; max-height: none; overflow: visible; }
   .mp-page-intro { align-items: flex-start; flex-direction: column; gap: 10px; }
   .mp-page-intro p { max-width: 38ch; font-size: 11px; }
   .mp-balance-note { display: none; }
   .mp-sidebar-section + .mp-sidebar-section,
-  .mp-sidebar-section + .mp-sidebar-balance,
-  .mp-sidebar-balance + .mp-sidebar-section { margin-top: 11px; padding-top: 10px; border-top: 1px solid #eee8e0; }
+  .mp-sidebar-section + .mp-sidebar-balance { margin-top: 11px; padding-top: 10px; border-top: 1px solid #eee8e0; }
+  .mp-sidebar-balance + .mp-sidebar-filter-scroll { margin-top: 11px; }
   .mp-balance-tabs button { min-height: 43px; }
   .mp-route-list,.mp-provider-list { display: flex; max-width: calc(100vw - 48px); max-height: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 1px 0 4px; scrollbar-width: thin; }
   .mp-route { width: auto; min-width: max-content; min-height: 36px; }

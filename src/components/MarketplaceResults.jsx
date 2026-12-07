@@ -20,7 +20,7 @@ const healthWindow = '该成功率和检测趋势来自当前所属分组；组�
 const emptyBars = Array(groupTrendBarCount).fill(null);
 
 function Availability({ metric, fallback, t }) {
-  return <span className="mpr-availability" title={t(healthWindow)}>
+  return <span className="mpr-availability" title={t(metric?.excluded ? '该分组已排除健康检测，当前默认显示100%成功率' : healthWindow)}>
     <span className="mpr-bars" aria-hidden="true">{(metric?.bars || emptyBars).map((rate, index) =>
       <i key={index} data-state={rate == null ? 'unknown' : rate === 100 ? 'healthy' : rate === 0 ? 'failed' : 'degraded'} />)}</span>
     <span>{metric ? metric.rate.toFixed(1) + '%' : fallback}</span>
@@ -124,10 +124,17 @@ export default function MarketplaceResults({ view, models, group, status, ratio,
       <span className="mpr-tags"><span>{t(kindLabels[marketModelKind(model)])}</span>{method !== '—' && methodPill()}
       {protocols[0] && <span title={protocols.map((p) => p.label).join(' · ')}>{protocols[0].label}</span>}</span></>;
     const priceCell = (value, unit) => <span className="mpr-price"><strong>{value}</strong>{unit && <small>{unit}</small>}</span>;
+    const unitPrices = [requestPrice && { value: requestPrice, unit: '每次请求' }, imagePrice && { value: imagePrice, unit: '每张图片' }].filter(Boolean);
+    const inputCell = unitPrices.length || input !== '—'
+      ? <span className="mpr-input-pricing">
+        {input !== '—' && priceCell(input, inputUnit)}
+        {unitPrices.map(({ value, unit }) => <span className="console-badge mpr-unit-price-tag" data-tone="blue" key={unit}><strong>{value}</strong><small>{t(unit)}</small></span>)}
+      </span>
+      : priceCell(input, inputUnit);
     const cells = [
       <span className="mpr-vendor"><span aria-hidden="true"><VendorIcon name={model.vendorIcon} size={15} fallback={model.vendor?.slice(0, 1)} /></span><span className="mpr-vendor-name" title={model.vendor || '—'}>{model.vendor || '—'}</span></span>,
-      priceCell(input, inputUnit), priceCell(output, outputUnit),
-      <span className="mpr-billing">{methodPill()}{requestPrice && <small>{requestPrice} · {t('每次请求')}</small>}{imagePrice && <small>{imagePrice} · {t('每张图片')}</small>}</span>,
+      inputCell, priceCell(output, outputUnit),
+      <span className="mpr-billing">{methodPill()}</span>,
       <Availability metric={groupAvailability} fallback={healthFallback} t={t} />,
     ];
     const details = open && <PriceDetails id={detailId} pricing={pricing} protocols={protocols} ratio={ratio} t={t} />;

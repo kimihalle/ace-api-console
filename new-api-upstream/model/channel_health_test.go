@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/mysql"
@@ -25,6 +26,21 @@ func TestChannelHealthPersistence(t *testing.T) {
 	}
 	db, err := gorm.Open(dialect, &gorm.Config{})
 	require.NoError(t, err)
+	previousMainDatabase := common.MainDatabaseType()
+	previousLogDatabase := common.LogDatabaseType()
+	databaseType := common.DatabaseTypeSQLite
+	switch dialect.Name() {
+	case "mysql":
+		databaseType = common.DatabaseTypeMySQL
+	case "postgres":
+		databaseType = common.DatabaseTypePostgreSQL
+	}
+	common.SetDatabaseTypes(databaseType, databaseType)
+	initCol()
+	t.Cleanup(func() {
+		common.SetDatabaseTypes(previousMainDatabase, previousLogDatabase)
+		initCol()
+	})
 	versionQuery := "SELECT sqlite_version()"
 	if dialect.Name() != "sqlite" {
 		versionQuery = "SELECT version()"
@@ -40,7 +56,7 @@ func TestChannelHealthPersistence(t *testing.T) {
 	t.Cleanup(func() { DB = previous })
 
 	// Representative existing schema/data, including the relay metric unique index.
-	require.NoError(t, db.AutoMigrate(&PerfMetric{}))
+	require.NoError(t, db.AutoMigrate(&Channel{}, &PerfMetric{}, &ChannelHealthCheck{}))
 	sentinel := PerfMetric{ModelName: "existing-model", Group: "existing-group", BucketTs: 12300, RequestCount: 7, SuccessCount: 6}
 	require.NoError(t, db.Create(&sentinel).Error)
 	for range 2 {
@@ -51,6 +67,29 @@ func TestChannelHealthPersistence(t *testing.T) {
 	var existing PerfMetric
 	require.NoError(t, db.First(&existing, sentinel.Id).Error)
 	require.Equal(t, int64(7), existing.RequestCount)
+
+	// A group is marked excluded only when every explicit and wildcard channel
+	// that can serve it is in the configured exclusion list.
+	require.NoError(t, db.Create(&[]Channel{
+		{Id: 14, Group: "alpha"},
+		{Id: 15, Group: "all"},
+		{Id: 16, Group: "beta,gamma"},
+	}).Error)
+	excluded, err := IsChannelHealthGroupExcluded("alpha", []int{14, 15})
+	require.NoError(t, err)
+	require.True(t, excluded)
+	partial, err := IsChannelHealthGroupExcluded("alpha", []int{14})
+	require.NoError(t, err)
+	require.False(t, partial, "a wildcard channel remains eligible for checks")
+	wildcard, err := IsChannelHealthGroupExcluded("beta", []int{15, 16})
+	require.NoError(t, err)
+	require.True(t, wildcard)
+	allGroup, err := IsChannelHealthGroupExcluded("all", []int{15})
+	require.NoError(t, err)
+	require.True(t, allGroup)
+	noExclusions, err := IsChannelHealthGroupExcluded("alpha", nil)
+	require.NoError(t, err)
+	require.False(t, noExclusions)
 	require.Equal(t, int64(6), existing.SuccessCount)
 	duplicate := sentinel
 	duplicate.Id = 0

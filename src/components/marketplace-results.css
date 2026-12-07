@@ -28,6 +28,10 @@
 .mpr-price,.mpr-billing { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; overflow-wrap: anywhere; }
 .mpr-price strong { color: #3b3731; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mpr-price small,.mpr-billing small { color: var(--mpr-muted); font-size: 9px; }
+.mpr-input-pricing { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.mpr-unit-price-tag { gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mpr-unit-price-tag strong { font-size: inherit; font-weight: 650; }
+.mpr-unit-price-tag small { font-size: 9px; font-weight: 500; }
 .mpr-availability { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; color: #70685f; font-size: 10px; font-variant-numeric: tabular-nums; }
 .mpr-bars { display: inline-flex; gap: 2px; }
 .mpr-bars i { width: 4px; height: 15px; border-radius: 2px; background: #e3dfd8; }
@@ -59,6 +63,7 @@
 .mpr-card-values dt { color: var(--mpr-muted); font-size: 10px; }
 .mpr-card-values dd { min-width: 0; margin: 0; text-align: right; }
 .mpr-card .mpr-price,.mpr-card .mpr-billing { flex-flow: row wrap; align-items: baseline; justify-content: flex-end; gap: 5px; }
+.mpr-card .mpr-input-pricing { align-items: flex-end; }
 .mpr-card > footer { padding: 7px 10px; }
 .mpr-card .mpr-details { margin: 0 6px 6px; }
 .mpr-card .mpr-meta,.mpr-card .mpr-pricing-details dl { grid-template-columns: 1fr; }
@@ -90,6 +95,7 @@
   .mpr-list .mpr-row > td:last-child { justify-content: flex-end; border-bottom: 0; }
   .mpr-list .mpr-vendor { max-width: 70%; justify-content: flex-end; text-align: end; }
   .mpr-list .mpr-price,.mpr-list .mpr-billing { flex-flow: row wrap; align-items: baseline; justify-content: flex-end; gap: 7px; }
+  .mpr-list .mpr-input-pricing { align-items: flex-end; }
   .mpr-list .mpr-details-row > td { padding: 0; border: 0; }
   .mpr-list .mpr-meta,.mpr-list .mpr-pricing-details dl { grid-template-columns: 1fr; }
 }
