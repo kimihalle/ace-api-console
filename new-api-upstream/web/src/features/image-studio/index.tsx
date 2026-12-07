@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Eye, RefreshCw, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,8 @@ import type { UsageLog } from '@/features/usage-logs/data/schema'
 import { formatQuota } from '@/lib/format'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 import { api } from '@/lib/http-client'
+import { useSystemOptions } from '@/features/system-settings/hooks/use-system-options'
+import { useUpdateOption } from '@/features/system-settings/hooks/use-update-option'
 
 type StudioInfo = {
   image_studio_prompt?: string
@@ -77,12 +79,27 @@ function GeneratedImage({ requestId, index }: { requestId: string; index: number
 
 export function ImageStudioLogs() {
   const { t } = useTranslation()
+  const optionsQuery = useSystemOptions()
+  const updateOption = useUpdateOption()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [username, setUsername] = useState('')
   const [status, setStatus] = useState('all')
   const [selected, setSelected] = useState<UsageLog | null>(null)
   const [preview, setPreview] = useState<UsageLog | null>(null)
+  const currentRetentionDays = Number(
+    optionsQuery.data?.data.find((option) => option.key === 'ImageStudioHistoryRetentionDays')?.value ?? 3
+  )
+  const [retentionDays, setRetentionDays] = useState(String(currentRetentionDays))
+
+  useEffect(() => setRetentionDays(String(currentRetentionDays)), [currentRetentionDays])
+
+  const saveRetentionDays = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const days = Number(retentionDays)
+    if (!Number.isInteger(days) || days < 1 || days > 365) return
+    void updateOption.mutateAsync({ key: 'ImageStudioHistoryRetentionDays', value: days })
+  }
   const query = useQuery({
     queryKey: ['image-studio-logs', page, username, status],
     queryFn: async () => {
@@ -110,6 +127,29 @@ export function ImageStudioLogs() {
 
   return (
     <SettingsPageFrame title={t('Image generation records')}>
+      <form className='bg-card flex flex-wrap items-center gap-3 rounded-md border p-3' onSubmit={saveRetentionDays}>
+        <label htmlFor='image-studio-retention-days' className='text-sm font-medium'>
+          {t('Delete image records after')}
+        </label>
+        <Input
+          id='image-studio-retention-days'
+          aria-label={t('Image history retention days')}
+          type='number'
+          min={1}
+          max={365}
+          step={1}
+          value={retentionDays}
+          onChange={(event) => setRetentionDays(event.target.value)}
+          className='w-24'
+        />
+        <span className='text-muted-foreground text-sm'>{t('days')}</span>
+        <Button type='submit' disabled={updateOption.isPending || Number(retentionDays) === currentRetentionDays}>
+          {t('Save retention')}
+        </Button>
+        <p className='text-muted-foreground basis-full text-xs'>
+          {t('Image records and stored image data older than this will be deleted automatically. Billing logs are kept.')}
+        </p>
+      </form>
       <div className='flex flex-wrap items-center gap-2'>
         <form
           className='flex min-w-0 flex-1 gap-2 sm:flex-none'

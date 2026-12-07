@@ -57,6 +57,7 @@ func InitOptionMap() {
 	common.OptionMap["DisplayTokenStatEnabled"] = strconv.FormatBool(common.DisplayTokenStatEnabled)
 	common.OptionMap["DrawingEnabled"] = strconv.FormatBool(common.DrawingEnabled)
 	common.OptionMap["ImageStudioEnabled"] = "false"
+	common.OptionMap[ImageStudioHistoryRetentionDaysOption] = strconv.Itoa(DefaultImageStudioHistoryRetentionDays)
 	common.OptionMap["TaskEnabled"] = strconv.FormatBool(common.TaskEnabled)
 	common.OptionMap["TaskPluginEnabled"] = strconv.FormatBool(constant.TaskPluginEnabled)
 	jsplugin.DefaultRegistry.SetEnabled(constant.TaskPluginEnabled)
@@ -239,6 +240,9 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == ImageStudioHistoryRetentionDaysOption {
+		return ValidateImageStudioHistoryRetentionDays(value)
+	}
 	if _, err := normalizeCustomerSupportOption(key, value); err != nil {
 		return err
 	}

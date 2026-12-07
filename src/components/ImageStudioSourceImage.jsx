@@ -12,8 +12,12 @@ export default function ImageStudioSourceImage({ source, alt, ...props }) {
     setFailed(false);
     loadImageStudioSource(source)
       .then((loaded) => {
+        if (!active) {
+          if (loaded.revoke) URL.revokeObjectURL(loaded.url);
+          return;
+        }
         loadedSource = loaded;
-        if (active) setResolved(loaded.url);
+        setResolved(loaded.url);
       })
       .catch(() => { if (active) setFailed(true); });
     return () => {
@@ -23,7 +27,16 @@ export default function ImageStudioSourceImage({ source, alt, ...props }) {
   }, [source]);
 
   return <>
-    {resolved && <img src={resolved} alt={alt} {...props} />}
+    {resolved && <img
+      src={resolved}
+      alt={alt}
+      {...props}
+      onError={() => {
+        if (resolved.startsWith('blob:')) URL.revokeObjectURL(resolved);
+        setResolved('');
+        setFailed(true);
+      }}
+    />}
     {failed && <span className="image-studio-source-error" role="img" aria-label={alt}>图片读取失败</span>}
   </>;
 }

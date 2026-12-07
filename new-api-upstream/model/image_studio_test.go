@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/glebarez/sqlite"
@@ -66,6 +67,51 @@ func TestImageStudioRecordsAreScopedAndBoundedPerUser(t *testing.T) {
 	owned, err = IsImageStudioRequestOwner(7, "ordinary-request")
 	require.NoError(t, err)
 	require.False(t, owned)
+}
+
+func TestImageStudioHistoryRetentionCleansOnlyRecordsOlderThanConfiguredDays(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&ImageStudioRecord{}))
+	previousDB := DB
+	DB = db
+	previousOptionMap := common.OptionMap
+	common.OptionMapRWMutex.Lock()
+	common.OptionMap = map[string]string{ImageStudioHistoryRetentionDaysOption: "3"}
+	common.OptionMapRWMutex.Unlock()
+	t.Cleanup(func() {
+		DB = previousDB
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = previousOptionMap
+		common.OptionMapRWMutex.Unlock()
+	})
+
+	now := time.Unix(1_800_000_000, 0)
+	cutoff := now.Add(-72 * time.Hour).Unix()
+	for _, record := range []ImageStudioRecord{
+		{ID: "expired", UserID: 1, RequestID: "expired-request", Model: "image", Prompt: "old", ImageCount: 1, CreatedAt: cutoff - 1, Sources: `[]`},
+		{ID: "boundary", UserID: 1, RequestID: "boundary-request", Model: "image", Prompt: "boundary", ImageCount: 1, CreatedAt: cutoff, Sources: `[]`},
+		{ID: "recent", UserID: 2, RequestID: "recent-request", Model: "image", Prompt: "recent", ImageCount: 1, CreatedAt: cutoff + 1, Sources: `[]`},
+	} {
+		require.NoError(t, db.Create(&record).Error)
+	}
+
+	deleted, err := CleanupExpiredImageStudioRecords(now)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, deleted)
+	var remaining int64
+	require.NoError(t, db.Model(&ImageStudioRecord{}).Count(&remaining).Error)
+	require.EqualValues(t, 2, remaining)
+	require.Equal(t, 3, ImageStudioHistoryRetentionDays())
+}
+
+func TestImageStudioHistoryRetentionValidation(t *testing.T) {
+	for _, value := range []string{"1", "3", "365"} {
+		require.NoError(t, ValidateImageStudioHistoryRetentionDays(value))
+	}
+	for _, value := range []string{"", "0", "366", "-1", "three"} {
+		require.Error(t, ValidateImageStudioHistoryRetentionDays(value))
+	}
 }
 
 func TestImageStudioRecordStoresLargeImageSources(t *testing.T) {

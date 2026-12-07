@@ -44,7 +44,7 @@ export const messages = {
   '有新的公告时会在这里显示。': 'New announcements will appear here.',
   '购买与账单': 'Purchases and billing', '购买额度，查看充值与订阅账单': 'Buy credits and view your top-up and subscription history',
   '调用使用所选密钥扣费。请及时下载生成的图片。': 'Usage is charged to the selected key. Download generated images before leaving the page.',
-  '生成记录': 'Generation history', '生成详情': 'Generation details', '生成日期': 'Generated at', '提示词': 'Prompt',
+  '生成记录': 'Generation history', '历史记录（{days}天自动清理）': 'History (auto-clears after {days} days)', '生成详情': 'Generation details', '生成日期': 'Generated at', '提示词': 'Prompt',
   '提示词已复制': 'Prompt copied', '复制提示词': 'Copy prompt', '下载图片': 'Download image', '查看详情': 'View details',
   '查看图片': 'View image', '放大图片': 'Zoom in', '适应窗口': 'Fit to window', '模型详情': 'Model details', '模型默认': 'Model default',
   '可用尺寸取决于所选模型': 'Available sizes depend on the selected model', '图片下载失败，请稍后重试': 'Image download failed. Please try again.',

@@ -5,7 +5,13 @@ import ImageStudioHistoryDialog from './ImageStudioHistoryDialog.jsx';
 import ImageStudioPreviewDialog from './ImageStudioPreviewDialog.jsx';
 import { editImage, generateImage, newApi } from '../lib/newapi.js';
 import { fullTokenKey } from '../lib/tokens.js';
-import { imageModels, imageRequest, imageSizePresets, imageSources } from '../lib/image-studio.js';
+import {
+  imageModels,
+  imageRequest,
+  imageSizePresets,
+  imageSources,
+  imageStudioHistoryCount,
+} from '../lib/image-studio.js';
 import { ccSwitchModels } from '../lib/cc-switch.js';
 import { downloadStudioImage } from '../lib/image-studio-download.js';
 import { t } from '../lib/i18n.js';
@@ -54,9 +60,9 @@ export default function ImageStudio({ models = [], userId, onToast }) {
   const refreshHistoryCount = useCallback(async () => {
     const requestId = ++historyRequestId.current;
     try {
-      const records = await newApi.imageStudioRecords();
+      const result = await newApi.imageStudioRecords();
       if (requestId === historyRequestId.current) {
-        setHistoryCount(records.reduce((total, record) => total + Math.max(0, Number(record.image_count) || 0), 0));
+        setHistoryCount(imageStudioHistoryCount(result));
       }
     } catch {
       if (requestId === historyRequestId.current) setHistoryCount(null);

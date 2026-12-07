@@ -8,6 +8,11 @@ export function imageModels(models) {
   return (models || []).filter((model) => model.pricing?.supported_endpoint_types?.includes('image-generation'));
 }
 
+export function imageStudioHistoryCount(payload) {
+  const records = Array.isArray(payload) ? payload : Array.isArray(payload?.records) ? payload.records : [];
+  return records.reduce((total, record) => total + Math.max(0, Number(record.image_count) || 0), 0);
+}
+
 export function imageSources(payload) {
   const rows = Array.isArray(payload?.data) ? payload.data : [];
   return rows.map((item) => item?.b64_json ? `data:image/png;base64,${item.b64_json}` : item?.url).filter((source) => typeof source === 'string' && (/^data:image\/(png|jpeg|webp);base64,/i.test(source) || /^https:\/\//i.test(source)));

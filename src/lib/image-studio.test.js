@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { imageModels, imageRequest, imageSizePresets, imageSources } from './image-studio.js';
+import { imageModels, imageRequest, imageSizePresets, imageSources, imageStudioHistoryCount } from './image-studio.js';
 import { generateImage, loadImageStudioSource } from './newapi.js';
 import { IMAGE_STUDIO_HISTORY_LIMIT, imageStudioRecordsForUser } from './image-studio-records.js';
 
@@ -23,6 +23,13 @@ test('image studio offers only models with the image generation endpoint', () =>
     { name: 'unknown' },
   ];
   assert.deepEqual(imageModels(models).map((model) => model.name), ['image']);
+});
+
+test('image history count accepts both legacy arrays and the retention-aware API response', () => {
+  const records = [{ image_count: 2 }, { image_count: 1 }, { image_count: -1 }, { image_count: 'bad' }];
+  assert.equal(imageStudioHistoryCount(records), 3);
+  assert.equal(imageStudioHistoryCount({ records, retention_days: 3 }), 3);
+  assert.equal(imageStudioHistoryCount({ records: null, retention_days: 3 }), 0);
 });
 
 test('image request trims prompts and rejects invalid quantity before calling upstream', () => {

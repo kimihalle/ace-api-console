@@ -3,12 +3,44 @@ package model
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strconv"
+	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"gorm.io/gorm"
 )
 
 const ImageStudioHistoryLimit = 30
 const ImageStudioHistoryBytesLimit = 128 << 20
+const ImageStudioHistoryRetentionDaysOption = "ImageStudioHistoryRetentionDays"
+const DefaultImageStudioHistoryRetentionDays = 3
+const MaxImageStudioHistoryRetentionDays = 365
+
+func ValidateImageStudioHistoryRetentionDays(value string) error {
+	days, err := strconv.Atoi(value)
+	if err != nil || days < 1 || days > MaxImageStudioHistoryRetentionDays {
+		return fmt.Errorf("image history retention must be between 1 and %d days", MaxImageStudioHistoryRetentionDays)
+	}
+	return nil
+}
+
+func ImageStudioHistoryRetentionDays() int {
+	common.OptionMapRWMutex.RLock()
+	raw := common.OptionMap[ImageStudioHistoryRetentionDaysOption]
+	common.OptionMapRWMutex.RUnlock()
+	if err := ValidateImageStudioHistoryRetentionDays(raw); err != nil {
+		return DefaultImageStudioHistoryRetentionDays
+	}
+	days, _ := strconv.Atoi(raw)
+	return days
+}
+
+func CleanupExpiredImageStudioRecords(now time.Time) (int64, error) {
+	cutoff := now.Add(-time.Duration(ImageStudioHistoryRetentionDays()) * 24 * time.Hour).Unix()
+	result := DB.Where("created_at < ?", cutoff).Delete(&ImageStudioRecord{})
+	return result.RowsAffected, result.Error
+}
 
 type ImageStudioRecord struct {
 	ID         string   `json:"id" gorm:"primaryKey;size:64"`

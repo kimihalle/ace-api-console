@@ -14,6 +14,12 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('@/features/usage-logs/api', () => ({ getAllLogs: vi.fn() }))
 vi.mock('@/lib/http-client', () => ({ api: { get: vi.fn() } }))
+vi.mock('@/features/system-settings/hooks/use-system-options', () => ({
+  useSystemOptions: () => ({ data: { data: [{ key: 'ImageStudioHistoryRetentionDays', value: '3' }] } }),
+}))
+vi.mock('@/features/system-settings/hooks/use-update-option', () => ({
+  useUpdateOption: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 
 const log = {
   id: 1,
@@ -69,6 +75,8 @@ it('loads only marked image requests and opens the selected record details', asy
   )
 
   await screen.findByText('a red tree')
+  expect(screen.getByText('Delete image records after')).toBeInTheDocument()
+  expect(screen.getByRole('spinbutton', { name: 'Image history retention days' })).toHaveValue(3)
   expect(getAllLogs).toHaveBeenCalledWith(
     expect.objectContaining({ image_studio: true, usage_only: true })
   )

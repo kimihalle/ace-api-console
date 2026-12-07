@@ -9,6 +9,7 @@ import { imageStudioSourceUrl, newApi } from '../lib/newapi.js';
 
 export default function ImageStudioHistoryDialog({ userId, onClose, onToast }) {
   const [records, setRecords] = useState([]);
+  const [retentionDays, setRetentionDays] = useState(3);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
@@ -16,14 +17,21 @@ export default function ImageStudioHistoryDialog({ userId, onClose, onToast }) {
   useEffect(() => {
     let active = true;
     newApi.imageStudioRecords()
-      .then((items) => { if (active) setRecords(items); })
+      .then((result) => {
+        if (!active) return;
+        if (Array.isArray(result)) setRecords(result);
+        else {
+          setRecords(Array.isArray(result?.records) ? result.records : []);
+          if (Number.isInteger(result?.retention_days) && result.retention_days > 0) setRetentionDays(result.retention_days);
+        }
+      })
       .catch((cause) => { if (active) setError(cause.message || t('生成记录读取失败')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [userId]);
 
   return <>
-    {!selected && <Dialog title={t('生成记录')} onClose={onClose} className="image-studio-history-dialog">
+    {!selected && <Dialog title={t('历史记录（{days}天自动清理）', { days: retentionDays })} onClose={onClose} className="image-studio-history-dialog">
       {error ? <div className="image-studio-record-message" role="alert">{error}</div> : loading ? <div className="image-studio-record-message" role="status">{t('正在加载生成记录…')}</div> : records.length === 0 ? <div className="image-studio-record-empty"><ImagePlus size={28} /><strong>{t('还没有生成记录')}</strong><span>{t('成功生成的图片会显示在这里。')}</span></div> : <div className="image-studio-history-grid">
         {records.flatMap((record) => Array.from({ length: record.image_count || 0 }, (_, index) => {
           const source = imageStudioSourceUrl(record.id, index);

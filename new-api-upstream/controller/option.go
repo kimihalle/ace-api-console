@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -462,6 +463,13 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 		}
 		return
+	}
+	if option.Key == model.ImageStudioHistoryRetentionDaysOption {
+		if deleted, cleanupErr := model.CleanupExpiredImageStudioRecords(time.Now()); cleanupErr != nil {
+			common.SysError(common.LogText("failed to apply image studio retention immediately: %s", cleanupErr.Error()))
+		} else if deleted > 0 {
+			common.SysLog(common.LogText("deleted image studio records after retention setting changed: count=%d", deleted))
+		}
 	}
 	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
 	recordManageAudit(c, "option.update", map[string]any{

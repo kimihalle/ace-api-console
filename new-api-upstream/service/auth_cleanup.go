@@ -57,4 +57,9 @@ func cleanupAuthArtifacts() {
 	} else if deleted > 0 {
 		common.SysLog(common.LogText("deleted expired request transcripts: count=%d", deleted))
 	}
+	if deleted, err := model.CleanupExpiredImageStudioRecords(now); err != nil {
+		common.SysError(common.LogText("failed to delete expired image studio records: %s", err.Error()))
+	} else if deleted > 0 {
+		common.SysLog(common.LogText("deleted expired image studio records: count=%d", deleted))
+	}
 }

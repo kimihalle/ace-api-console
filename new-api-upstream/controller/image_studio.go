@@ -24,6 +24,11 @@ type imageStudioRecordResponse struct {
 	ImageCount int    `json:"image_count"`
 }
 
+type imageStudioRecordsResponse struct {
+	Records       []imageStudioRecordResponse `json:"records"`
+	RetentionDays int                         `json:"retention_days"`
+}
+
 func imageStudioResponse(record model.ImageStudioRecord) imageStudioRecordResponse {
 	return imageStudioRecordResponse{
 		ID:         record.ID,
@@ -89,7 +94,10 @@ func GetUserImageStudioRecords(c *gin.Context) {
 	for _, record := range records {
 		items = append(items, imageStudioResponse(record))
 	}
-	common.ApiSuccess(c, items)
+	common.ApiSuccess(c, imageStudioRecordsResponse{
+		Records:       items,
+		RetentionDays: model.ImageStudioHistoryRetentionDays(),
+	})
 }
 
 func getImageStudioSource(c *gin.Context, record *model.ImageStudioRecord) {
