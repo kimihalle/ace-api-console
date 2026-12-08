@@ -28,7 +28,13 @@ func TestPromotionDefaultTierConfiguration(t *testing.T) {
 
 	tier.AllowedGroups = `["trial"]`
 	require.NoError(t, SavePromotionTier(&tier))
+	settings.PromoIconEnabled = true
+	settings.PromoIconURL = "/api/site-logo/example.png"
 	require.NoError(t, SavePromotionSettings(settings))
+	storedWithIcon, err := GetPromotionSettings()
+	require.NoError(t, err)
+	require.True(t, storedWithIcon.PromoIconEnabled)
+	require.Equal(t, settings.PromoIconURL, storedWithIcon.PromoIconURL)
 	update := tier
 	update.AllowedGroups = "[]"
 	require.EqualError(t, SavePromotionTier(&update), "The default tier must define groups for the new-user gift")

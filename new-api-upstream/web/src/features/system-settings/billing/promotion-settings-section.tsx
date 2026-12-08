@@ -20,12 +20,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRight,
+  ImagePlus,
   Pencil,
   Plus,
   Search,
   Trash2,
+  Upload,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -74,6 +76,7 @@ import type {
   PromotionSettings,
   PromotionTier,
 } from '@/features/promotion/types'
+import { uploadSiteLogo } from '@/features/system-settings/api'
 import { getCurrencyLabel } from '@/lib/currency'
 import {
   formatQuota,
@@ -142,6 +145,8 @@ export function PromotionSettingsSection() {
   const [page, setPage] = useState(1)
   const [editingCode, setEditingCode] = useState<number | null>(null)
   const [codeDraft, setCodeDraft] = useState('')
+  const promoIconInputRef = useRef<HTMLInputElement>(null)
+  const [promoIconUploading, setPromoIconUploading] = useState(false)
 
   const adminQuery = useQuery({
     queryKey: ['promotion', 'admin'],
@@ -246,6 +251,34 @@ export function PromotionSettingsSection() {
   function saveSettings() {
     if (!settingsDraft) return
     settingsMutation.mutate(settingsDraft)
+  }
+
+  async function uploadPromoIcon(file: File) {
+    const supportedTypes = ['image/png', 'image/jpeg', 'image/webp']
+    if (
+      file.size === 0 ||
+      file.size > 2 * 1024 * 1024 ||
+      (file.type && !supportedTypes.includes(file.type))
+    ) {
+      toast.error(
+        t('Use a PNG, JPEG or WebP image up to 2 MB and 2048 × 2048 pixels.')
+      )
+      return
+    }
+    setPromoIconUploading(true)
+    try {
+      const promo_icon_url = await uploadSiteLogo(file)
+      setSettingsDraft((current) =>
+        current ? { ...current, promo_icon_url } : current
+      )
+      toast.success(
+        t('Invitation gift icon uploaded. Save settings to publish it.')
+      )
+    } catch (error) {
+      handleServerError(error)
+    } finally {
+      setPromoIconUploading(false)
+    }
   }
 
   function startEditingCode(item: ManagedInviteCode) {
@@ -377,11 +410,99 @@ export function PromotionSettingsSection() {
               />
             </div>
 
+            <div className='flex items-start justify-between gap-4 border-t pt-5 md:col-span-2'>
+              <div className='space-y-1'>
+                <Label htmlFor='promotion-icon-enabled'>
+                  {t('Show floating invitation gift icon')}
+                </Label>
+                <p className='text-muted-foreground text-xs'>
+                  {t(
+                    'Show a small clickable gift icon at the lower-right of the customer console. Clicking it opens the invitation page.'
+                  )}
+                </p>
+              </div>
+              <Switch
+                id='promotion-icon-enabled'
+                checked={settingsDraft.promo_icon_enabled}
+                disabled={!settingsDraft.promo_icon_url || promoIconUploading}
+                onCheckedChange={(promo_icon_enabled) =>
+                  setSettingsDraft({ ...settingsDraft, promo_icon_enabled })
+                }
+              />
+            </div>
+
+            <div className='grid gap-2 md:col-span-2'>
+              <Label htmlFor='promotion-icon-upload'>
+                {t('Invitation gift icon image')}
+              </Label>
+              <div className='flex flex-wrap items-center gap-3'>
+                {settingsDraft.promo_icon_url ? (
+                  <img
+                    src={settingsDraft.promo_icon_url}
+                    alt={t('Invitation gift icon preview')}
+                    className='bg-muted/40 h-14 w-14 rounded-lg border object-contain p-1'
+                  />
+                ) : (
+                  <div className='text-muted-foreground flex h-14 w-14 items-center justify-center rounded-lg border border-dashed'>
+                    <ImagePlus className='size-5' aria-hidden='true' />
+                  </div>
+                )}
+                <Input
+                  id='promotion-icon-upload'
+                  ref={promoIconInputRef}
+                  type='file'
+                  accept='image/png,image/jpeg,image/webp'
+                  className='sr-only'
+                  disabled={promoIconUploading || settingsMutation.isPending}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0]
+                    event.currentTarget.value = ''
+                    if (file) void uploadPromoIcon(file)
+                  }}
+                />
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  disabled={promoIconUploading || settingsMutation.isPending}
+                  onClick={() => promoIconInputRef.current?.click()}
+                >
+                  <Upload />
+                  {t(promoIconUploading ? 'Uploading…' : 'Upload image')}
+                </Button>
+                {settingsDraft.promo_icon_url && (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    disabled={promoIconUploading || settingsMutation.isPending}
+                    onClick={() =>
+                      setSettingsDraft({
+                        ...settingsDraft,
+                        promo_icon_url: '',
+                        promo_icon_enabled: false,
+                      })
+                    }
+                  >
+                    <Trash2 />
+                    {t('Remove image')}
+                  </Button>
+                )}
+              </div>
+              <p className='text-muted-foreground text-xs'>
+                {t(
+                  'Use a PNG, JPEG or WebP image up to 2 MB and 2048 × 2048 pixels. For a crisp floating icon, use a square PNG with a transparent background.'
+                )}
+              </p>
+            </div>
+
             <div className='flex items-end justify-end'>
               <Button
                 onClick={saveSettings}
                 disabled={
-                  settingsMutation.isPending || enabledTiers.length === 0
+                  settingsMutation.isPending ||
+                  promoIconUploading ||
+                  enabledTiers.length === 0
                 }
               >
                 {t('Save settings')}

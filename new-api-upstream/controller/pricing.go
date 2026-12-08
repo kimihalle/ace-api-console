@@ -110,6 +110,8 @@ func GetPricing(c *gin.Context) {
 		"gift_only_groups":    giftOnlyGroups,
 		"trial_tab_name":      promotionSettings.TrialTabName,
 		"paid_tab_name":       promotionSettings.PaidTabName,
+		"promo_icon_enabled":  promotionErr == nil && promotionSettings.Enabled && promotionSettings.PromoIconEnabled,
+		"promo_icon_url":      promotionSettings.PromoIconURL,
 		"pricing_version":     "a42d372ccf0b5dd13ecf71203521f9d2",
 	})
 }

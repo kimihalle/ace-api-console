@@ -302,6 +302,18 @@ td strong { color: #36404d; }
 .modal-note svg { color: #6588b2; }
 .modal-submit { margin-top: 23px; }
 .toast { position: fixed; z-index: 60; right: 24px; bottom: 23px; display: flex; align-items: center; gap: 9px; padding: 12px 16px; border: 1px solid #d9eee4; border-radius: 8px; background: white; box-shadow: 0 9px 30px rgba(31,50,42,.12); color: #287255; font-size: 13px; animation: toast-in .18s ease-out; }
+.invitation-gift-fab { position: fixed; z-index: 35; right: 20px; bottom: 92px; display: grid; width: 96px; height: 96px; padding: 0; place-items: center; overflow: visible; isolation: isolate; border: 0; border-radius: 50%; background: transparent; cursor: pointer; filter: drop-shadow(0 5px 9px rgba(72, 48, 24, .2)); transition: transform .18s ease, filter .18s ease; }
+.invitation-gift-fab::before { position: absolute; z-index: -1; inset: 17px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 194, 83, .42) 0%, rgba(255, 151, 67, .23) 44%, rgba(255, 151, 67, 0) 76%); box-shadow: 0 0 24px 8px rgba(255, 173, 74, .18); content: ''; filter: blur(7px); animation: gift-fab-glow 2.6s ease-in-out infinite; }
+.invitation-gift-fab::after { position: absolute; top: 10px; right: 13px; z-index: 2; width: 12px; height: 12px; border-radius: 50%; background: #fff1a8; box-shadow: 0 0 10px 3px rgba(255, 201, 82, .58); content: ''; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: gift-fab-sparkle 2.2s ease-in-out infinite; }
+.invitation-gift-fab img { position: relative; z-index: 1; display: block; width: 122%; height: 122%; object-fit: contain; filter: drop-shadow(0 5px 6px rgba(42, 35, 30, .16)); animation: gift-fab-float 3s ease-in-out infinite; }
+.invitation-gift-fab:hover { transform: translateY(-3px) scale(1.06); filter: drop-shadow(0 8px 13px rgba(72, 48, 24, .27)); }
+.invitation-gift-fab:hover img { animation-play-state: paused; }
+.invitation-gift-fab:focus-visible { outline: 3px solid #e89370; outline-offset: 3px; }
+@keyframes gift-fab-glow { 0%, 100% { opacity: .62; transform: scale(.88); } 50% { opacity: 1; transform: scale(1.12); } }
+@keyframes gift-fab-sparkle { 0%, 72%, 100% { opacity: .35; transform: scale(.72) rotate(0deg); } 82% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
+@keyframes gift-fab-float { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-4px); } }
+@media (max-width: 640px) { .invitation-gift-fab { right: 10px; bottom: 78px; width: 82px; height: 82px; } .invitation-gift-fab::after { top: 6px; right: 8px; } }
+@media (prefers-reduced-motion: reduce) { .invitation-gift-fab, .invitation-gift-fab::before, .invitation-gift-fab::after, .invitation-gift-fab img { animation: none; transition: none; } }
 .toast svg { color: #1a9a6a; }
 .mobile-scrim { display: none; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

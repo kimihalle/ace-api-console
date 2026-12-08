@@ -15,10 +15,12 @@ import (
 )
 
 type promotionSettingsRequest struct {
-	Enabled       bool   `json:"enabled"`
-	DefaultTierID int    `json:"default_tier_id"`
-	TrialTabName  string `json:"trial_tab_name"`
-	PaidTabName   string `json:"paid_tab_name"`
+	Enabled          bool    `json:"enabled"`
+	DefaultTierID    int     `json:"default_tier_id"`
+	TrialTabName     string  `json:"trial_tab_name"`
+	PaidTabName      string  `json:"paid_tab_name"`
+	PromoIconEnabled *bool   `json:"promo_icon_enabled"`
+	PromoIconURL     *string `json:"promo_icon_url"`
 }
 
 type promotionTierRequest struct {
@@ -62,6 +64,19 @@ func UpdatePromotionSettings(c *gin.Context) {
 	}
 	req.TrialTabName = strings.TrimSpace(req.TrialTabName)
 	req.PaidTabName = strings.TrimSpace(req.PaidTabName)
+	settings, err := model.GetPromotionSettings()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	promoIconEnabled := settings.PromoIconEnabled
+	promoIconURL := settings.PromoIconURL
+	if req.PromoIconEnabled != nil {
+		promoIconEnabled = *req.PromoIconEnabled
+	}
+	if req.PromoIconURL != nil {
+		promoIconURL = strings.TrimSpace(*req.PromoIconURL)
+	}
 	if len(req.TrialTabName) == 0 || len(req.TrialTabName) > 32 || len(req.PaidTabName) == 0 || len(req.PaidTabName) > 32 {
 		common.ApiErrorT(c, "Promotion tab names must be between 1 and 32 characters")
 		return
@@ -70,15 +85,25 @@ func UpdatePromotionSettings(c *gin.Context) {
 		common.ApiErrorT(c, "Select a default promotion tier")
 		return
 	}
+	if promoIconURL != "" && !siteLogoExists(promoIconURL) {
+		common.ApiErrorT(c, "Upload a valid invitation gift icon")
+		return
+	}
+	if promoIconEnabled && promoIconURL == "" {
+		common.ApiErrorT(c, "Upload an invitation gift icon before enabling it")
+		return
+	}
 	if req.Enabled && !operation_setting.IsPaymentComplianceConfirmed() {
 		common.ApiErrorT(c, "Payment, redemption, subscription, and invitation reward features are disabled. The administrator must confirm compliance terms before enabling them.")
 		return
 	}
 	if err := model.SavePromotionSettings(model.PromotionSettings{
-		Enabled:       req.Enabled,
-		DefaultTierID: req.DefaultTierID,
-		TrialTabName:  req.TrialTabName,
-		PaidTabName:   req.PaidTabName,
+		Enabled:          req.Enabled,
+		DefaultTierID:    req.DefaultTierID,
+		TrialTabName:     req.TrialTabName,
+		PaidTabName:      req.PaidTabName,
+		PromoIconEnabled: promoIconEnabled,
+		PromoIconURL:     promoIconURL,
 	}); err != nil {
 		common.ApiError(c, err)
 		return

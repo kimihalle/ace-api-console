@@ -68,6 +68,13 @@ function tokenStatusLabel(value) {
   return ({ 1: '启用中', 2: '已停用', 3: '已过期', 4: '额度耗尽' })[Number(value)] || '未知状态';
 }
 
+function InvitationGiftFab({ imageUrl, onClick }) {
+  if (!imageUrl) return null;
+  return <button type="button" className="invitation-gift-fab" onClick={onClick} aria-label={t('邀请好友，领取赠送额度')} title={t('邀请好友，领取赠送额度')}>
+    <img src={imageUrl} alt="" />
+  </button>;
+}
+
 function normalizeModelCatalog(modelData, pricing) {
   const pricingRows = Array.isArray(pricing?.data) ? pricing.data : [];
   const vendorMap = new Map((pricing?.vendors || []).map((item) => [Number(item.id), item]));
@@ -219,7 +226,7 @@ function App() {
     return () => window.removeEventListener('storage', syncTheme);
   }, []);
   const [siteNotice, setSiteNotice] = useState('');
-  const [pricingCatalog, setPricingCatalog] = useState({ vendors: [], usable_group: {}, group_ratio: {}, supported_endpoint: {}, promotion_enabled: false, gift_groups: [], gift_only_groups: [], trial_tab_name: '', paid_tab_name: '' });
+  const [pricingCatalog, setPricingCatalog] = useState({ vendors: [], usable_group: {}, group_ratio: {}, supported_endpoint: {}, promotion_enabled: false, gift_groups: [], gift_only_groups: [], trial_tab_name: '', paid_tab_name: '', promo_icon_enabled: false, promo_icon_url: '' });
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(false);
   const [pelicanMenuEnabled, setPelicanMenuEnabled] = useState(true);
@@ -299,6 +306,31 @@ function App() {
     return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('storage', refreshBranding); window.removeEventListener('ace-branding-updated', refreshBranding); document.removeEventListener('visibilitychange', refresh); };
   }, []);
 
+  // The customer-facing promotion entry is configured by the public pricing
+  // endpoint, so fetch its public fields on marketing/auth pages too. The
+  // authenticated console refreshes the full catalog in its own effect below.
+  useEffect(() => {
+    if (inConsole) return undefined;
+    let active = true;
+    const refreshPromoIcon = async () => {
+      try {
+        const pricing = await newApi.pricing();
+        if (!active || pricing?.success === false) return;
+        setPricingCatalog((current) => ({
+          ...current,
+          promo_icon_enabled: pricing?.promo_icon_enabled === true,
+          promo_icon_url: pricing?.promo_icon_url || '',
+        }));
+      } catch { /* Keep public pages usable if pricing is unavailable. */ }
+    };
+    refreshPromoIcon();
+    window.addEventListener('focus', refreshPromoIcon);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshPromoIcon);
+    };
+  }, [inConsole]);
+
   useEffect(() => {
     if (!inConsole || !authUser?.id || authLoading) return;
     let active = true;
@@ -344,7 +376,7 @@ function App() {
         const modelData = modelResult.status === 'fulfilled' ? modelResult.value : [];
         const pricing = pricingResult.status === 'fulfilled' && pricingResult.value?.success !== false ? pricingResult.value : null;
         setUserModels(normalizeModelCatalog(modelData, pricing));
-        setPricingCatalog({ vendors: pricing?.vendors || [], usable_group: pricing?.usable_group || {}, group_ratio: pricing?.group_ratio || {}, group_display_order: pricing?.group_display_order || [], supported_endpoint: pricing?.supported_endpoint || {}, promotion_enabled: pricing?.promotion_enabled === true, gift_groups: pricing?.gift_groups || [], gift_only_groups: pricing?.gift_only_groups || [], trial_tab_name: pricing?.trial_tab_name || '', paid_tab_name: pricing?.paid_tab_name || '' });
+        setPricingCatalog({ vendors: pricing?.vendors || [], usable_group: pricing?.usable_group || {}, group_ratio: pricing?.group_ratio || {}, group_display_order: pricing?.group_display_order || [], supported_endpoint: pricing?.supported_endpoint || {}, promotion_enabled: pricing?.promotion_enabled === true, gift_groups: pricing?.gift_groups || [], gift_only_groups: pricing?.gift_only_groups || [], trial_tab_name: pricing?.trial_tab_name || '', paid_tab_name: pricing?.paid_tab_name || '', promo_icon_enabled: pricing?.promo_icon_enabled === true, promo_icon_url: pricing?.promo_icon_url || '' });
         setCatalogError(!pricing);
         setCatalogLoading(false);
         if (page === 'models' && pricing?.promotion_enabled && pricing.gift_groups?.length) {
@@ -576,14 +608,18 @@ function App() {
     go(destination);
   };
 
-  if (route === '/') return <PublicHome onNavigate={go} status={siteStatus} branding={siteBranding} />;
-  if (/^\/oauth\/[a-zA-Z0-9_-]+\/?$/.test(route)) return <OAuthCallback key={route} branding={siteBranding} provider={route.split('/')[2]} onNavigate={go} onAuthenticated={(user, destination) => { setAuthUser(user); go(destination); }} />;
-  if (['/login', '/register', '/forgot-password', '/user/reset', '/reset'].includes(route)) return <AuthPage key={route} branding={siteBranding} mode={route === '/user/reset' || route === '/reset' ? 'reset' : route.slice(1)} onNavigate={go} onAuthenticated={(user) => { setAuthUser(user); go(consoleReturnPath(window.location.search)); }} />;
+  const invitationGiftFab = pricingCatalog.promo_icon_enabled && pricingCatalog.promo_icon_url
+    ? <InvitationGiftFab imageUrl={pricingCatalog.promo_icon_url} onClick={() => go(consolePath('referrals'))} />
+    : null;
+
+  if (route === '/') return <><PublicHome onNavigate={go} status={siteStatus} branding={siteBranding} />{invitationGiftFab}</>;
+  if (/^\/oauth\/[a-zA-Z0-9_-]+\/?$/.test(route)) return <><OAuthCallback key={route} branding={siteBranding} provider={route.split('/')[2]} onNavigate={go} onAuthenticated={(user, destination) => { setAuthUser(user); go(destination); }} />{invitationGiftFab}</>;
+  if (['/login', '/register', '/forgot-password', '/user/reset', '/reset'].includes(route)) return <><AuthPage key={route} branding={siteBranding} mode={route === '/user/reset' || route === '/reset' ? 'reset' : route.slice(1)} onNavigate={go} onAuthenticated={(user) => { setAuthUser(user); go(consoleReturnPath(window.location.search)); }} />{invitationGiftFab}</>;
   if (route === '/admin') return null;
   if (inConsole && (authLoading || !authUser)) return null;
-  if (!inConsole || !authUser) return <PublicHome onNavigate={go} />;
-  if (!consolePage(route)) return <div className="route-loading"><LanguageSwitcher /><h1>{t('页面不存在')}</h1><button className="button primary" onClick={() => go(consolePath('dashboard'))}>{t('返回仪表盘')}</button></div>;
-  if (page === 'images' && (!siteStatus || !imageStudioMenuEnabled)) return null;
+  if (!inConsole || !authUser) return <><PublicHome onNavigate={go} status={siteStatus} branding={siteBranding} />{invitationGiftFab}</>;
+  if (!consolePage(route)) return <><div className="route-loading"><LanguageSwitcher /><h1>{t('页面不存在')}</h1><button className="button primary" onClick={() => go(consolePath('dashboard'))}>{t('返回仪表盘')}</button></div>{invitationGiftFab}</>;
+  if (page === 'images' && (!siteStatus || !imageStudioMenuEnabled)) return invitationGiftFab;
 
   const visibleNavItems = navItems.filter((item) => item.id !== 'redeem' && (item.id !== 'pelican' || pelicanMenuEnabled) && (item.id !== 'images' || imageStudioMenuEnabled));
   const current = page === 'profile' || page === 'password'
@@ -946,6 +982,7 @@ function App() {
           bills={<Bills rows={billRows} page={billPage} total={billTotal} loading={billLoading} onPage={setBillPage} user={authUser} status={siteStatus} />} />}
         </main>
       </div>
+      {invitationGiftFab}
       {modal === 'transfer-referral' ? <Dialog title={t('转入余额')} className="referral-transfer-dialog" onClose={() => { if (!referralBusy) setModal(''); }}><p className="transfer-description">{t('将全部邀请奖励转入账户余额，用于模型调用。')}</p><div className="transfer-amount">{formatQuotaDisplay(authUser?.aff_quota, siteStatus)}</div>{referralTransferError && <p className="form-error" role="alert">{t(referralTransferError)}</p>}<div className="modal-actions"><button className="button outline" disabled={referralBusy} onClick={() => setModal('')}>{t('取消')}</button><button className="button primary" disabled={referralBusy} onClick={transferReferral}>{t(referralBusy ? '正在转入…' : '确认转入')}</button></div></Dialog>
         : modal && <KeyDialog type={modal} name={keyName} setName={setKeyName} keyLimit={keyLimit} setKeyLimit={setKeyLimit} keyExpiry={keyExpiry} setKeyExpiry={setKeyExpiry} keySaving={keySaving} createdKey={createdKey} error={keyError} onClose={() => { if (keySaving) return; setModal(''); setCreatedKey(''); setKeyError(''); setEditingKey(null); }} onCreate={createKey} onUpdate={updateKey} onToast={notify} keyGroup={keyGroup} onKeyGroup={setKeyGroup} keyGroupOptions={keyGroupOptions} />}
       {toast && <div className="toast"><CheckCircle2 size={17} />{t(toast)}</div>}

@@ -11,12 +11,14 @@ import (
 )
 
 type PromotionSettings struct {
-	Id            int    `json:"id" gorm:"primaryKey"`
-	Enabled       bool   `json:"enabled"`
-	DefaultTierID int    `json:"default_tier_id"`
-	TrialTabName  string `json:"trial_tab_name" gorm:"type:varchar(32)"`
-	PaidTabName   string `json:"paid_tab_name" gorm:"type:varchar(32)"`
-	UpdatedAt     int64  `json:"updated_at"`
+	Id               int    `json:"id" gorm:"primaryKey"`
+	Enabled          bool   `json:"enabled"`
+	DefaultTierID    int    `json:"default_tier_id"`
+	TrialTabName     string `json:"trial_tab_name" gorm:"type:varchar(32)"`
+	PaidTabName      string `json:"paid_tab_name" gorm:"type:varchar(32)"`
+	PromoIconEnabled bool   `json:"promo_icon_enabled"`
+	PromoIconURL     string `json:"promo_icon_url" gorm:"type:varchar(512)"`
+	UpdatedAt        int64  `json:"updated_at"`
 }
 
 type PromotionTier struct {

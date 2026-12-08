@@ -22,6 +22,8 @@ export interface PromotionSettings {
   default_tier_id: number
   trial_tab_name: string
   paid_tab_name: string
+  promo_icon_enabled: boolean
+  promo_icon_url: string
 }
 
 export interface PromotionTier {
