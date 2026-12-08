@@ -871,14 +871,37 @@ func EnsureUserAffCode(userID int) (string, error) {
 
 func generateUniqueAffCode(tx *gorm.DB) (string, error) {
 	return generateUniqueAffCodeWith(tx, func() string {
+		return generateMixedAffCode()
+	})
+}
+
+// generateMixedAffCode rejects alphanumeric candidates that contain only one
+// character class. A plain alphanumeric draw is about 50% letters-only at four
+// characters, which is not the intended format for short invitation codes.
+func generateMixedAffCode() string {
+	return generateMixedAffCodeWith(func() string {
 		return common.GetRandomString(defaultAffCodeLength)
 	})
+}
+
+func generateMixedAffCodeWith(nextCandidate func() string) string {
+	for {
+		candidate := nextCandidate()
+		if hasMixedAffCodeCharacters(candidate) {
+			return candidate
+		}
+	}
+}
+
+func hasMixedAffCodeCharacters(code string) bool {
+	return strings.ContainsAny(code, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") &&
+		strings.ContainsAny(code, "0123456789")
 }
 
 func generateUniqueAffCodeWith(tx *gorm.DB, nextCandidate func() string) (string, error) {
 	for attempt := 0; attempt < affCodeGenerationMaxAttempts; attempt++ {
 		candidate := nextCandidate()
-		if len(candidate) != defaultAffCodeLength {
+		if len(candidate) != defaultAffCodeLength || !hasMixedAffCodeCharacters(candidate) {
 			continue
 		}
 		var count int64
