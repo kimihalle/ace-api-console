@@ -275,7 +275,7 @@
 .mp-route-detail .health-timeline { height: 15px; gap: 3px; margin-top: 4px; }
 .mp-route-detail .health-bar { height: 15px; border-radius: 999px; }
 .mp-route-detail .health-history { position: relative; width: 100%; min-width: 0; }
-.mp-route-detail .probe-history .probe-timeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(.5px, .17%, 3px); }
+.mp-route-detail .probe-history .probe-timeline { display: grid; grid-template-columns: repeat(96, minmax(0, 1fr)); gap: clamp(.5px, .17%, 3px); }
 .mp-route-detail .probe-timeline .health-bar { border-radius: 3px; }
 .mp-route-detail .health-bar.healthy { background: #36a880; }
 .mp-route-detail .health-bar.unknown { background: #e5e1dc; }

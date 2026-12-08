@@ -22,7 +22,9 @@ const modelKinds = [
 
 export default function ModelMarketplace({ models, groups, catalog, quota, giftQuota, userGroup, status, loading, error, onToast }) {
   useLanguage();
-  const [balanceChoice, setBalanceMode] = useState(null);
+  // Keep the marketplace on paid balance after every page load. Gift balance
+  // is an explicit opt-in for this visit, not a persisted/default selection.
+  const [balanceChoice, setBalanceMode] = useState('paid');
   const [vendor, setVendor] = useState('');
   const [group, setGroup] = useState('');
   const [search, setSearch] = useState('');
@@ -36,7 +38,7 @@ export default function ModelMarketplace({ models, groups, catalog, quota, giftQ
   const giftGroups = catalog.gift_groups || [];
   const giftOnlyGroups = catalog.gift_only_groups || [];
   const showBalanceTabs = catalog.promotion_enabled && giftGroups.length > 0;
-  const balanceMode = showBalanceTabs ? balanceChoice ?? 'gift' : 'paid';
+  const balanceMode = showBalanceTabs ? balanceChoice : 'paid';
   const giftLabel = t(catalog.trial_tab_name || '新人测试');
   const paidLabel = t(catalog.paid_tab_name || '正常消费');
   const groupOptions = useMemo(() => groupsForBalanceMode(groups, balanceMode, giftGroups, giftOnlyGroups), [balanceMode, groups, giftGroups, giftOnlyGroups]);

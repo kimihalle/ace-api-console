@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCompactTokenCount, formatQuotaDisplay, formatUsdQuota, formatLoggedAmount, formatLogDuration, readLogOther, logUsage, logPricing, logTiming, logTokensPerSecond, usageTimingTone, usageLogQuery, usageColumns, usageTableColumns, usageGroupLabel, usageCsvRow, csvLine, healthHours, healthDisplayBuckets, healthProbeSamples } from './usage-format.js';
+import { formatCompactTokenCount, formatQuotaDisplay, formatUsdQuota, formatLoggedAmount, formatLogDuration, readLogOther, logUsage, logPricing, logTiming, logTokensPerSecond, usageTimingTone, usageLogQuery, usageColumns, usageTableColumns, usageGroupLabel, usageCsvRow, csvLine, healthHours, healthDisplayBuckets, healthProbeSamples, healthProbeTimeline } from './usage-format.js';
 
 test('dashboard token totals use compact English K/M/B suffixes in the current locale', () => {
   assert.equal(formatCompactTokenCount(3_200_000), '3.2M');
@@ -240,6 +240,26 @@ test('probe timeline includes only actual samples, sorted in time, with no synth
     { ts: start + 1800, rate: 100 },
   ]);
   assert.deepEqual(healthProbeSamples(null, start, start), []);
+});
+
+test('probe health bar keeps a fixed 96-slot width while new checks fill gray slots over time', () => {
+  const interval = 300;
+  const end = 1800000000;
+  const start = end - 95 * interval;
+  const metric = { recent_success_series: [
+    { ts: start, success_rate: 100 },
+    { ts: start + interval, success_rate: 0 },
+    { ts: start + 2 * interval, success_rate: 42 },
+    { ts: end, success_rate: 100 },
+  ] };
+  const slots = healthProbeTimeline(metric, end + interval - 1, interval, 96);
+  assert.equal(slots.length, 96);
+  assert.deepEqual(slots.slice(0, 4).map(({ rate }) => rate), [100, 0, 42, null]);
+  assert.ok(slots.slice(3, -1).every(({ rate }) => rate === null));
+  assert.equal(slots.at(-1).rate, 100);
+  assert.ok(slots.every((slot, index) => index === 0 || slot.ts - slots[index - 1].ts === interval));
+  assert.equal(healthProbeTimeline(null, end, interval, 96).length, 96);
+  assert.ok(healthProbeTimeline(null, end, interval, 96).every(({ rate }) => rate === null));
 });
 
 test('health display runs oldest to newest from left to right and preserves gaps and original series', () => {

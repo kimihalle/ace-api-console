@@ -247,6 +247,27 @@ export function healthProbeSamples(metric, windowStart, windowEnd) {
   return [...samples.values()].sort((a, b) => a.ts - b.ts);
 }
 
+export function healthProbeTimeline(metric, windowEnd, bucketSeconds = 300, bucketCount = 96) {
+  const interval = Number.isFinite(Number(bucketSeconds)) && Number(bucketSeconds) > 0 ? Math.max(1, Math.floor(Number(bucketSeconds))) : 300;
+  const count = Math.min(256, Math.max(1, Math.floor(Number(bucketCount) || 96)));
+  if (!Number.isFinite(Number(windowEnd)) || !(Number(windowEnd) > 0)) return [];
+  const lastTs = Math.floor(Number(windowEnd) / interval) * interval;
+  const firstTs = lastTs - (count - 1) * interval;
+  const points = new Map();
+  for (const point of metric?.recent_success_series || []) {
+    const ts = Number(point?.ts);
+    const rawRate = point?.success_rate;
+    if (!Number.isFinite(ts) || rawRate == null || !Number.isFinite(Number(rawRate))) continue;
+    const bucketTs = Math.floor(ts / interval) * interval;
+    if (bucketTs < firstTs || bucketTs > lastTs) continue;
+    points.set(bucketTs, Math.min(100, Math.max(0, Number(rawRate))));
+  }
+  return Array.from({ length: count }, (_, index) => {
+    const ts = firstTs + index * interval;
+    return { ts, rate: points.has(ts) ? points.get(ts) : null };
+  });
+}
+
 export function healthDisplayBuckets(metric, windowStart, windowEnd, bucketSeconds = 3600) {
   if (!(Number(windowStart) > 0) || !(Number(windowEnd) >= Number(windowStart))) return [];
   const points = new Map((metric?.recent_success_series || []).map((point) => [Number(point.ts), point]));
