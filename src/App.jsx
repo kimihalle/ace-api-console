@@ -226,7 +226,7 @@ function App() {
     return () => window.removeEventListener('storage', syncTheme);
   }, []);
   const [siteNotice, setSiteNotice] = useState('');
-  const [pricingCatalog, setPricingCatalog] = useState({ vendors: [], usable_group: {}, group_ratio: {}, supported_endpoint: {}, promotion_enabled: false, gift_groups: [], gift_only_groups: [], trial_tab_name: '', paid_tab_name: '', promo_icon_enabled: false, promo_icon_url: '' });
+  const [pricingCatalog, setPricingCatalog] = useState({ vendors: [], usable_group: {}, group_ratio: {}, supported_endpoint: {}, promotion_enabled: false, gift_groups: [], gift_display_groups: [], gift_only_groups: [], trial_tab_name: '', paid_tab_name: '', promo_icon_enabled: false, promo_icon_url: '' });
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(false);
   const [pelicanMenuEnabled, setPelicanMenuEnabled] = useState(true);
@@ -376,10 +376,10 @@ function App() {
         const modelData = modelResult.status === 'fulfilled' ? modelResult.value : [];
         const pricing = pricingResult.status === 'fulfilled' && pricingResult.value?.success !== false ? pricingResult.value : null;
         setUserModels(normalizeModelCatalog(modelData, pricing));
-        setPricingCatalog({ vendors: pricing?.vendors || [], usable_group: pricing?.usable_group || {}, group_ratio: pricing?.group_ratio || {}, group_display_order: pricing?.group_display_order || [], supported_endpoint: pricing?.supported_endpoint || {}, promotion_enabled: pricing?.promotion_enabled === true, gift_groups: pricing?.gift_groups || [], gift_only_groups: pricing?.gift_only_groups || [], trial_tab_name: pricing?.trial_tab_name || '', paid_tab_name: pricing?.paid_tab_name || '', promo_icon_enabled: pricing?.promo_icon_enabled === true, promo_icon_url: pricing?.promo_icon_url || '' });
+        setPricingCatalog({ vendors: pricing?.vendors || [], usable_group: pricing?.usable_group || {}, group_ratio: pricing?.group_ratio || {}, group_display_order: pricing?.group_display_order || [], supported_endpoint: pricing?.supported_endpoint || {}, promotion_enabled: pricing?.promotion_enabled === true, gift_groups: pricing?.gift_groups || [], gift_display_groups: pricing?.gift_display_groups ?? pricing?.gift_groups ?? [], gift_only_groups: pricing?.gift_only_groups || [], trial_tab_name: pricing?.trial_tab_name || '', paid_tab_name: pricing?.paid_tab_name || '', promo_icon_enabled: pricing?.promo_icon_enabled === true, promo_icon_url: pricing?.promo_icon_url || '' });
         setCatalogError(!pricing);
         setCatalogLoading(false);
-        if (page === 'models' && pricing?.promotion_enabled && pricing.gift_groups?.length) {
+        if (page === 'models' && pricing?.promotion_enabled) {
           const wallet = await newApi.giftWallet().catch(() => null);
           if (active) setGiftWallet(wallet);
         }

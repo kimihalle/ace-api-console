@@ -108,7 +108,7 @@ export function usePricingData(enabled = true) {
     endpointMap: data?.supported_endpoint ?? {},
     autoGroups: data?.auto_groups ?? [],
     promotionEnabled: data?.promotion_enabled ?? false,
-    giftGroups: data?.gift_groups ?? [],
+    giftGroups: data?.gift_display_groups ?? data?.gift_groups ?? [],
     trialTabName: data?.trial_tab_name ?? '',
     paidTabName: data?.paid_tab_name ?? '',
     isLoading,

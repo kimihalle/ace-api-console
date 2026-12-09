@@ -133,6 +133,7 @@ export type PricingData = {
   auto_groups: string[]
   promotion_enabled?: boolean
   gift_groups?: string[]
+  gift_display_groups?: string[]
   trial_tab_name?: string
   paid_tab_name?: string
 }

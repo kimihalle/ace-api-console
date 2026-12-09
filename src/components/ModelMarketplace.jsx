@@ -35,9 +35,13 @@ export default function ModelMarketplace({ models, groups, catalog, quota, giftQ
   const [copied, setCopied] = useState('');
   const [expandedModel, setExpandedModel] = useState('');
   const [monitor, setMonitor] = useState({ group: '', data: null, loading: true, error: false });
-  const giftGroups = catalog.gift_groups || [];
+  // Browse groups come from the user's effective invitation tier and remain
+  // visible even when the wallet has no gift grant. Actual request billing
+  // still validates the gift wallet on the server.
+  const giftGroups = catalog.gift_display_groups ?? catalog.gift_groups ?? [];
   const giftOnlyGroups = catalog.gift_only_groups || [];
   const showBalanceTabs = catalog.promotion_enabled && giftGroups.length > 0;
+  const giftQuotaKnown = giftQuota != null && giftQuota !== '' && Number.isFinite(Number(giftQuota));
   const balanceMode = showBalanceTabs ? balanceChoice : 'paid';
   const giftLabel = t(catalog.trial_tab_name || '新人测试');
   const paidLabel = t(catalog.paid_tab_name || '正常消费');
@@ -68,7 +72,7 @@ export default function ModelMarketplace({ models, groups, catalog, quota, giftQ
       <button type="button" disabled={!showBalanceTabs} className={balanceMode === 'gift' ? 'selected' : ''} aria-pressed={balanceMode === 'gift'} onClick={() => changeBalance('gift')}><span className="mp-balance-icon gift"><Gift size={15} aria-hidden="true" /></span><span className="mp-balance-copy"><strong title={giftLabel}>{giftLabel}</strong><small>{showBalanceTabs ? <>{t('余额 ')}<b className="mp-balance-amount">{formatQuotaDisplay(giftQuota, status)}</b></> : t('暂不可用')}</small></span></button>
       <button type="button" className={balanceMode === 'paid' ? 'selected' : ''} aria-pressed={balanceMode === 'paid'} onClick={() => changeBalance('paid')}><span className="mp-balance-icon"><WalletCards size={15} aria-hidden="true" /></span><span className="mp-balance-copy"><strong title={paidLabel}>{paidLabel}</strong><small>{t('余额 ')}<b className="mp-balance-amount">{formatQuotaDisplay(quota, status)}</b></small></span></button>
     </div>
-    <p className="mp-balance-hint">{t(showBalanceTabs ? '赠送余额仅可在指定分组使用。' : '当前没有可用的新人测试分组')}</p>
+    <p className="mp-balance-hint">{t(showBalanceTabs ? (!giftQuotaKnown || Number(giftQuota) > 0 ? '赠送余额仅可在指定分组使用。' : '当前赠送余额为 0，仅展示新人测试分组；实际调用仍需有可用额度。') : '当前没有可用的新人测试分组')}</p>
   </section>;
 
   useEffect(() => { if (group && !groupOptions.some((item) => item.value === group)) setGroup(''); }, [group, groupOptions]);

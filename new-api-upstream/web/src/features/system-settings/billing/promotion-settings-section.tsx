@@ -339,7 +339,13 @@ export function PromotionSettingsSection() {
                         ? 'No enabled invitation tiers'
                         : 'Select a tier'
                     )}
-                  />
+                  >
+                    {(value) =>
+                      enabledTiers.find((tier) => tier.id === Number(value))
+                        ?.name ??
+                      (value == null ? '' : String(value))
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {enabledTiers.map((tier) => (
@@ -693,7 +699,25 @@ export function PromotionSettingsSection() {
                       })}
                       className='w-40'
                     >
-                      <SelectValue />
+                      <SelectValue>
+                        {(value) => {
+                          const tierId = Number(value)
+                          if (tierId === 0) {
+                            const defaultTier = tiers.find(
+                              (tier) =>
+                                tier.id ===
+                                adminQuery.data?.settings.default_tier_id
+                            )
+                            return defaultTier?.name
+                              ? `${t('Use default tier')} · ${defaultTier.name}`
+                              : t('Use default tier')
+                          }
+                          return (
+                            tiers.find((tier) => tier.id === tierId)?.name ??
+                            String(value ?? '')
+                          )
+                        }}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value='0'>{t('Use default tier')}</SelectItem>

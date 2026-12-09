@@ -339,6 +339,38 @@ func effectiveUserPromotionTier(tx *gorm.DB, user *User, settings PromotionSetti
 	return effectivePromotionTier(tx, tierID, settings)
 }
 
+// GetPromotionDisplayGroups returns the groups the user should be able to
+// browse in the trial catalog. Browsing is intentionally independent of
+// whether the user currently has spendable gift quota; this does not grant
+// quota or authorize a request.
+func GetPromotionDisplayGroups(userID int) ([]string, error) {
+	settings, err := GetPromotionSettings()
+	if err != nil {
+		return nil, err
+	}
+	if !settings.Enabled {
+		return []string{}, nil
+	}
+
+	var tier *PromotionTier
+	if userID > 0 {
+		var user User
+		if err := DB.Select("id", "aff_tier_id", "aff_tier_override").First(&user, userID).Error; err != nil {
+			return nil, err
+		}
+		tier, err = effectiveUserPromotionTier(DB, &user, settings)
+	} else {
+		tier, err = effectivePromotionTier(DB, settings.DefaultTierID, settings)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if tier == nil || !tier.Enabled {
+		return []string{}, nil
+	}
+	return tier.GroupList()
+}
+
 // ReferralRegistration intentionally exposes only masked account identifiers.
 // Internal user IDs are used for joins but are not returned to the inviter.
 type ReferralRegistration struct {

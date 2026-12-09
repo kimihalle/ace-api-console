@@ -69,6 +69,7 @@ export const messages = {
   '我的邀请码链接': 'My invitation link', '邀请码暂未启用': 'Invitation code is disabled',
   '新人测试': 'New-user trial', '正常消费': 'Paid usage', '余额类型': 'Balance type',
   '当前没有可用的新人测试分组': 'No eligible gift groups are currently available',
+  '当前赠送余额为 0，仅展示新人测试分组；实际调用仍需有可用额度。': 'Gift balance is $0. Trial groups are shown for browsing; requests still require available credits.',
   '消耗额度（USD）': 'Credits used (USD)', '成功调用消耗（USD）': 'Successful request usage (USD)',
   '所选日期、模型与分组': 'Selected dates, models and groups',
   '账户累计，不受下方筛选影响': 'Account total, unaffected by the filters below', '总请求数': 'Total requests', '平均耗时': 'Average duration', '当前筛选范围': 'Current filters',

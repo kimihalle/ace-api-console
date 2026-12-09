@@ -33,6 +33,11 @@ test('gift-only groups are hidden from paid balance while gift groups stay user-
   ]);
   // Older servers do not send the optional gift-only field.
   assert.deepEqual(groupsForBalanceMode(groups, 'paid', ['trial']), groups);
+  // The API's display-group list comes from the configured tier, not the
+  // current wallet balance, so a $0 wallet can still browse its trial routes.
+  assert.deepEqual(groupsForBalanceMode(groups, 'gift', ['trial'], ['trial']), [
+    { value: 'trial', label: 'trial' },
+  ]);
 });
 
 test('group descriptions remain separate from names and follow the selected group', () => {

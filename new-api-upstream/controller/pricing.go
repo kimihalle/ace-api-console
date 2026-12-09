@@ -62,6 +62,7 @@ func GetPricing(c *gin.Context) {
 		common.SysLog(common.LogText("failed to read promotion settings for pricing response: %s", promotionErr.Error()))
 	}
 	giftGroups := make([]string, 0)
+	giftDisplayGroups := make([]string, 0)
 	giftOnlyGroups := make([]string, 0)
 	if promotionErr == nil && promotionSettings.Enabled {
 		configuredGroups, giftOnlyErr := model.GetPromotionGiftOnlyGroups()
@@ -71,21 +72,45 @@ func GetPricing(c *gin.Context) {
 			giftOnlyGroups = configuredGroups
 		}
 	}
-	if promotionErr == nil && promotionSettings.Enabled && exists {
-		giftSummary, giftErr := model.GetGiftQuotaSummary(userId.(int))
-		if giftErr != nil {
-			common.SysLog(common.LogText("failed to read gift wallet for pricing response: %s", giftErr.Error()))
-		} else {
-			for _, groupName := range model.GetGroupDisplayOrder(usableGroup) {
-				if groupName == "auto" {
-					continue
+	if promotionErr == nil && promotionSettings.Enabled {
+		// Show the effective tier's configured groups even before a gift grant
+		// exists. Actual spending eligibility remains represented separately by
+		// gift_groups and is still enforced by request billing.
+		pricingUserID := 0
+		if exists {
+			if id, ok := userId.(int); ok {
+				pricingUserID = id
+			}
+		}
+		trialGroups, trialErr := model.GetPromotionDisplayGroups(pricingUserID)
+		if trialErr != nil {
+			common.SysLog(common.LogText("failed to read promotion display groups for pricing response: %s", trialErr.Error()))
+		}
+		visibleGiftGroups := make(map[string]struct{}, len(trialGroups))
+		for _, groupName := range trialGroups {
+			visibleGiftGroups[groupName] = struct{}{}
+		}
+		spendableGiftGroups := make(map[string]struct{})
+		if pricingUserID > 0 {
+			giftSummary, giftErr := model.GetGiftQuotaSummary(pricingUserID)
+			if giftErr != nil {
+				common.SysLog(common.LogText("failed to read gift wallet for pricing response: %s", giftErr.Error()))
+			} else {
+				for _, groupName := range giftSummary.EligibleGroups {
+					visibleGiftGroups[groupName] = struct{}{}
+					spendableGiftGroups[groupName] = struct{}{}
 				}
-				for _, eligibleGroup := range giftSummary.EligibleGroups {
-					if groupName == eligibleGroup {
-						giftGroups = append(giftGroups, groupName)
-						break
-					}
-				}
+			}
+		}
+		for _, groupName := range model.GetGroupDisplayOrder(usableGroup) {
+			if groupName == "auto" {
+				continue
+			}
+			if _, visible := visibleGiftGroups[groupName]; visible {
+				giftDisplayGroups = append(giftDisplayGroups, groupName)
+			}
+			if _, spendable := spendableGiftGroups[groupName]; spendable {
+				giftGroups = append(giftGroups, groupName)
 			}
 		}
 	}
@@ -107,6 +132,7 @@ func GetPricing(c *gin.Context) {
 		"auto_groups":         service.GetUserAutoGroup(group),
 		"promotion_enabled":   promotionErr == nil && promotionSettings.Enabled,
 		"gift_groups":         giftGroups,
+		"gift_display_groups": giftDisplayGroups,
 		"gift_only_groups":    giftOnlyGroups,
 		"trial_tab_name":      promotionSettings.TrialTabName,
 		"paid_tab_name":       promotionSettings.PaidTabName,

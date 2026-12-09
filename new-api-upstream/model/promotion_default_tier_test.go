@@ -122,6 +122,48 @@ func TestPromotionDefaultTierAppliesToAllUncustomizedInviteCodes(t *testing.T) {
 	require.Equal(t, secondDefault.Id, inheritedTier.Id)
 }
 
+func TestPromotionDisplayGroupsUseEffectiveTierWithoutGiftGrant(t *testing.T) {
+	truncateTables(t)
+	defaultTier := PromotionTier{Name: "display-default", Enabled: true, AllowedGroups: `["trial-default"]`}
+	customTier := PromotionTier{Name: "display-custom", Enabled: true, AllowedGroups: `["trial-custom"]`}
+	require.NoError(t, SavePromotionTier(&defaultTier))
+	require.NoError(t, SavePromotionTier(&customTier))
+	require.NoError(t, SavePromotionSettings(PromotionSettings{Enabled: true, DefaultTierID: defaultTier.Id}))
+
+	inherited := createReserveTestUser(t, 0)
+	custom := createReserveTestUser(t, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", custom.Id).Updates(map[string]any{
+		"aff_tier_id": customTier.Id, "aff_tier_override": true,
+	}).Error)
+
+	groups, err := GetPromotionDisplayGroups(inherited.Id)
+	require.NoError(t, err)
+	require.Equal(t, []string{"trial-default"}, groups)
+	groups, err = GetPromotionDisplayGroups(custom.Id)
+	require.NoError(t, err)
+	require.Equal(t, []string{"trial-custom"}, groups)
+	groups, err = GetPromotionDisplayGroups(0)
+	require.NoError(t, err)
+	require.Equal(t, []string{"trial-default"}, groups)
+
+	// Inherited users follow a changed global default; manual overrides stay put.
+	require.NoError(t, SavePromotionSettings(PromotionSettings{Enabled: true, DefaultTierID: customTier.Id}))
+	groups, err = GetPromotionDisplayGroups(inherited.Id)
+	require.NoError(t, err)
+	require.Equal(t, []string{"trial-custom"}, groups)
+	groups, err = GetPromotionDisplayGroups(custom.Id)
+	require.NoError(t, err)
+	require.Equal(t, []string{"trial-custom"}, groups)
+
+	settings, err := GetPromotionSettings()
+	require.NoError(t, err)
+	settings.Enabled = false
+	require.NoError(t, SavePromotionSettings(settings))
+	groups, err = GetPromotionDisplayGroups(inherited.Id)
+	require.NoError(t, err)
+	require.Empty(t, groups)
+}
+
 func TestLegacyPromotionTierBackfillPreservesNonDefaultAssignments(t *testing.T) {
 	truncateTables(t)
 	defaultTier := PromotionTier{Name: "migration-default", Enabled: true, AllowedGroups: `[]`}
