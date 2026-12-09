@@ -23,6 +23,7 @@
     "Enable invitation gifts": "启用邀请赠额",
     "New user and referral rewards are issued as group-limited gift balance.": "新用户和邀请奖励将以赠余额发放，并限制可使用的模型分组。",
     "Default invitation tier": "默认邀请码等级",
+    "All users follow this tier unless a tier is explicitly assigned to their invitation code. This applies to existing users and new registrations.": "所有未单独指定等级的用户（包括已有用户和新注册用户）都会使用此默认等级；在下方为用户单独指定后，将以个人等级为准。",
     "Select a tier": "选择等级",
     "No enabled invitation tiers": "暂无已启用的邀请码等级",
     "Create and enable an invitation tier before selecting the default.": "请先创建并启用邀请码等级，再设置默认等级。",

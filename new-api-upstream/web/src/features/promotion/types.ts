@@ -63,6 +63,7 @@ export interface SelfPromotion {
   code: string
   tier_id: number
   tier_name: string
+  tier_override?: boolean
   referred_count: number
   rewarded_count: number
   reward_quota: number

@@ -84,6 +84,22 @@ func GetPromotionSettings() (PromotionSettings, error) {
 	return promotionSettings(DB)
 }
 
+// migrateLegacyAffTierOverrides preserves existing per-user tier assignments
+// that differ from the configured default. Legacy rows matching the current
+// default are treated as inherited because old data did not record whether
+// that value was explicitly selected or copied at registration time.
+func migrateLegacyAffTierOverrides(tx *gorm.DB) error {
+	return tx.Transaction(func(tx *gorm.DB) error {
+		settings, err := promotionSettings(tx)
+		if err != nil {
+			return err
+		}
+		return tx.Model(&User{}).
+			Where("aff_tier_id > ? AND aff_tier_id <> ?", 0, settings.DefaultTierID).
+			Update("aff_tier_override", true).Error
+	})
+}
+
 func validateDefaultPromotionTier(active bool, tier *PromotionTier) error {
 	if !tier.Enabled {
 		return common.NewMessage("The default promotion tier must exist and be enabled")
@@ -222,7 +238,7 @@ func DeletePromotionTier(id int) error {
 			return common.NewMessage("The current default tier cannot be deleted. Select another enabled tier and save settings first.")
 		}
 		var assigned int64
-		if err := tx.Model(&User{}).Where("aff_tier_id = ? OR inviter_tier_id = ?", id, id).Count(&assigned).Error; err != nil {
+		if err := tx.Model(&User{}).Where("(aff_tier_override = ? AND aff_tier_id = ?) OR inviter_tier_id = ?", true, id, id).Count(&assigned).Error; err != nil {
 			return err
 		}
 		if assigned > 0 {
@@ -251,16 +267,15 @@ func GetInviterByAffCode(code string) (*User, *PromotionTier, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	tierID := inviter.AffTierID
-	if tierID <= 0 {
-		tierID = settings.DefaultTierID
-	}
-	tier, err := GetPromotionTier(tierID)
+	tier, err := effectiveUserPromotionTier(DB, &inviter, settings)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return &inviter, nil, nil
 		}
 		return nil, nil, err
+	}
+	if tier == nil {
+		return &inviter, nil, nil
 	}
 	if !tier.Enabled {
 		return nil, nil, ErrInviteCodeDisabled
@@ -284,7 +299,11 @@ func UpdateManagedInviteCode(userID int, code string, tierID int, enabled bool) 
 				return err
 			}
 		}
-		updates := map[string]any{"aff_tier_id": tierID, "aff_code_enabled": enabled}
+		updates := map[string]any{
+			"aff_tier_id":       tierID,
+			"aff_tier_override": tierID > 0,
+			"aff_code_enabled":  enabled,
+		}
 		// Metadata edits may echo a legacy code. Validate only replacements,
 		// using the same URL-safe characters accepted by the registration page.
 		if code != "" && code != user.AffCode {
@@ -308,6 +327,16 @@ type ManagedInviteCode struct {
 	Code     string `json:"code"`
 	TierID   int    `json:"tier_id"`
 	Enabled  bool   `json:"enabled"`
+}
+
+// effectiveUserPromotionTier resolves the current tier for an account. Users
+// without an explicit per-user override always follow the global default.
+func effectiveUserPromotionTier(tx *gorm.DB, user *User, settings PromotionSettings) (*PromotionTier, error) {
+	tierID := settings.DefaultTierID
+	if user != nil && user.AffTierOverride && user.AffTierID > 0 {
+		tierID = user.AffTierID
+	}
+	return effectivePromotionTier(tx, tierID, settings)
 }
 
 // ReferralRegistration intentionally exposes only masked account identifiers.
@@ -424,12 +453,16 @@ func GetManagedInviteCodes(keyword string, start, limit int) ([]ManagedInviteCod
 		return nil, 0, err
 	}
 	var users []User
-	if err := query.Select("id", "username", "aff_code", "aff_tier_id", "aff_code_enabled").Order("id desc").Offset(start).Limit(limit).Find(&users).Error; err != nil {
+	if err := query.Select("id", "username", "aff_code", "aff_tier_id", "aff_tier_override", "aff_code_enabled").Order("id desc").Offset(start).Limit(limit).Find(&users).Error; err != nil {
 		return nil, 0, err
 	}
 	items := make([]ManagedInviteCode, 0, len(users))
 	for _, user := range users {
-		items = append(items, ManagedInviteCode{UserID: user.Id, Username: user.Username, Code: user.AffCode, TierID: user.AffTierID, Enabled: user.AffCodeEnabled})
+		tierID := 0
+		if user.AffTierOverride {
+			tierID = user.AffTierID
+		}
+		items = append(items, ManagedInviteCode{UserID: user.Id, Username: user.Username, Code: user.AffCode, TierID: tierID, Enabled: user.AffCodeEnabled})
 	}
 	return items, total, nil
 }
@@ -486,7 +519,7 @@ func applyRegistrationGiftGrants(tx *gorm.DB, user *User, inviterID int, setting
 		return nil
 	}
 	var inviter User
-	if err := lockForUpdate(tx).Select("id", "status", "aff_tier_id", "aff_code_enabled").First(&inviter, inviterID).Error; err != nil {
+	if err := lockForUpdate(tx).Select("id", "status", "aff_tier_id", "aff_tier_override", "aff_code_enabled").First(&inviter, inviterID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrInviteCodeInvalid
 		}
@@ -495,11 +528,12 @@ func applyRegistrationGiftGrants(tx *gorm.DB, user *User, inviterID int, setting
 	if !inviter.AffCodeEnabled || inviter.Status != common.UserStatusEnabled || inviter.Id == user.Id {
 		return ErrInviteCodeDisabled
 	}
-	tierID := user.InviterTierID
-	if tierID <= 0 {
-		tierID = inviter.AffTierID
+	var tier *PromotionTier
+	if user.InviterTierID > 0 {
+		tier, err = effectivePromotionTier(tx, user.InviterTierID, settings)
+	} else {
+		tier, err = effectiveUserPromotionTier(tx, &inviter, settings)
 	}
-	tier, err := effectivePromotionTier(tx, tierID, settings)
 	if err != nil {
 		return err
 	}

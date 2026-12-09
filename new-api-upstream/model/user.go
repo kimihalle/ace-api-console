@@ -107,6 +107,7 @@ type User struct {
 	AffCode              string                     `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
 	AffCodeEnabled       bool                       `json:"aff_code_enabled" gorm:"default:true;column:aff_code_enabled"`
 	AffTierID            int                        `json:"aff_tier_id" gorm:"type:int;default:0;column:aff_tier_id;index"`
+	AffTierOverride      bool                       `json:"-" gorm:"default:false;column:aff_tier_override"`
 	AffCount             int                        `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
 	AffQuota             int                        `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`           // 邀请剩余额度
 	AffHistoryQuota      int                        `json:"aff_history_quota" gorm:"type:int;default:0;column:aff_history"` // 邀请历史额度
@@ -766,11 +767,12 @@ func (user *User) insertWithTx(tx *gorm.DB, inviterId int) error {
 		}
 		user.InviterId = inviterId
 		user.registrationAwards = registrationAwards{promoted: settings.Enabled}
+		// New accounts always inherit the configured default; tier overrides are
+		// assigned only by the explicit per-user administrator action.
+		user.AffTierID = 0
+		user.AffTierOverride = false
 		if settings.Enabled {
 			user.Quota = 0
-			if user.AffTierID <= 0 {
-				user.AffTierID = settings.DefaultTierID
-			}
 		} else {
 			user.Quota = common.QuotaForNewUser
 			user.registrationAwards.newUser = user.Quota

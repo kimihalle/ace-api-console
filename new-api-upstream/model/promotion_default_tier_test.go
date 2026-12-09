@@ -65,6 +65,104 @@ func TestPromotionDefaultTierConfiguration(t *testing.T) {
 	require.NoError(t, SavePromotionSettings(settings))
 }
 
+func TestPromotionDefaultTierAppliesToAllUncustomizedInviteCodes(t *testing.T) {
+	truncateTables(t)
+	firstDefault := PromotionTier{Name: "first-default", Enabled: true, AllowedGroups: `["trial"]`}
+	secondDefault := PromotionTier{Name: "second-default", Enabled: true, AllowedGroups: `["paid"]`}
+	custom := PromotionTier{Name: "custom", Enabled: true, AllowedGroups: `["custom"]`}
+	for _, tier := range []*PromotionTier{&firstDefault, &secondDefault, &custom} {
+		require.NoError(t, SavePromotionTier(tier))
+	}
+	require.NoError(t, SavePromotionSettings(PromotionSettings{DefaultTierID: firstDefault.Id}))
+
+	// This user's positive tier ID is a legacy registration-time default copy.
+	inherited := createReserveTestUser(t, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", inherited.Id).Updates(map[string]any{
+		"aff_tier_id": firstDefault.Id, "aff_tier_override": false,
+	}).Error)
+	manual := createReserveTestUser(t, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", manual.Id).Updates(map[string]any{
+		"aff_tier_id": custom.Id, "aff_tier_override": true,
+	}).Error)
+
+	settings, err := GetPromotionSettings()
+	require.NoError(t, err)
+	settings.DefaultTierID = secondDefault.Id
+	require.NoError(t, SavePromotionSettings(settings))
+
+	_, inheritedTier, err := GetInviterByAffCode(inherited.AffCode)
+	require.NoError(t, err)
+	require.NotNil(t, inheritedTier)
+	require.Equal(t, secondDefault.Id, inheritedTier.Id)
+	_, manualTier, err := GetInviterByAffCode(manual.AffCode)
+	require.NoError(t, err)
+	require.NotNil(t, manualTier)
+	require.Equal(t, custom.Id, manualTier.Id)
+
+	managed, _, err := GetManagedInviteCodes("", 0, 100)
+	require.NoError(t, err)
+	managedTierIDs := make(map[int]int, len(managed))
+	for _, item := range managed {
+		managedTierIDs[item.UserID] = item.TierID
+	}
+	require.Zero(t, managedTierIDs[inherited.Id], "inherited users are represented by tier 0 in admin data")
+	require.Equal(t, custom.Id, managedTierIDs[manual.Id])
+
+	// Selecting a concrete tier creates an exception; selecting "Use default"
+	// clears the exception and follows the latest default again.
+	require.NoError(t, UpdateManagedInviteCode(inherited.Id, inherited.AffCode, custom.Id, true))
+	_, inheritedTier, err = GetInviterByAffCode(inherited.AffCode)
+	require.NoError(t, err)
+	require.NotNil(t, inheritedTier)
+	require.Equal(t, custom.Id, inheritedTier.Id)
+	require.NoError(t, UpdateManagedInviteCode(inherited.Id, inherited.AffCode, 0, true))
+	_, inheritedTier, err = GetInviterByAffCode(inherited.AffCode)
+	require.NoError(t, err)
+	require.NotNil(t, inheritedTier)
+	require.Equal(t, secondDefault.Id, inheritedTier.Id)
+}
+
+func TestLegacyPromotionTierBackfillPreservesNonDefaultAssignments(t *testing.T) {
+	truncateTables(t)
+	defaultTier := PromotionTier{Name: "migration-default", Enabled: true, AllowedGroups: `[]`}
+	customTier := PromotionTier{Name: "migration-custom", Enabled: true, AllowedGroups: `[]`}
+	require.NoError(t, SavePromotionTier(&defaultTier))
+	require.NoError(t, SavePromotionTier(&customTier))
+	require.NoError(t, SavePromotionSettings(PromotionSettings{DefaultTierID: defaultTier.Id}))
+
+	defaultUser := createReserveTestUser(t, 0)
+	customUser := createReserveTestUser(t, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", defaultUser.Id).Update("aff_tier_id", defaultTier.Id).Error)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", customUser.Id).Update("aff_tier_id", customTier.Id).Error)
+	require.NoError(t, migrateLegacyAffTierOverrides(DB))
+
+	var migratedDefault, migratedCustom User
+	require.NoError(t, DB.First(&migratedDefault, defaultUser.Id).Error)
+	require.NoError(t, DB.First(&migratedCustom, customUser.Id).Error)
+	require.False(t, migratedDefault.AffTierOverride)
+	require.True(t, migratedCustom.AffTierOverride)
+}
+
+func TestNewPromotedUserInheritsCurrentDefaultTier(t *testing.T) {
+	truncateTables(t)
+	originalQuota := common.QuotaForNewUser
+	common.QuotaForNewUser = 0
+	t.Cleanup(func() { common.QuotaForNewUser = originalQuota })
+	tier := PromotionTier{Name: "registration-default", Enabled: true, AllowedGroups: `[]`}
+	require.NoError(t, SavePromotionTier(&tier))
+	require.NoError(t, SavePromotionSettings(PromotionSettings{Enabled: true, DefaultTierID: tier.Id}))
+
+	user := User{Username: "inherit-default-on-register", Password: "unused-password-hash"}
+	require.NoError(t, user.Insert(0))
+	require.Zero(t, user.AffTierID)
+	require.False(t, user.AffTierOverride)
+	_, effectiveTier, err := GetInviterByAffCode(user.AffCode)
+	// The new user's own code resolves using the current global default.
+	require.NoError(t, err)
+	require.NotNil(t, effectiveTier)
+	require.Equal(t, tier.Id, effectiveTier.Id)
+}
+
 func TestPromotionGiftOnlyGroups(t *testing.T) {
 	truncateTables(t)
 

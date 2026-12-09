@@ -234,11 +234,13 @@ func GetSelfPromotion(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	tierID := settings.DefaultTierID
+	if user.AffTierOverride && user.AffTierID > 0 {
+		tierID = user.AffTierID
+	}
 	var tier *model.PromotionTier
-	if user.AffTierID > 0 {
-		tier, _ = model.GetPromotionTier(user.AffTierID)
-	} else if settings.DefaultTierID > 0 {
-		tier, _ = model.GetPromotionTier(settings.DefaultTierID)
+	if tierID > 0 {
+		tier, _ = model.GetPromotionTier(tierID)
 	}
 	var referredCount int64
 	if err := model.DB.Model(&model.User{}).Where("inviter_id = ?", user.Id).Count(&referredCount).Error; err != nil {
@@ -255,7 +257,8 @@ func GetSelfPromotion(c *gin.Context) {
 		"enabled":        settings.Enabled,
 		"code_enabled":   user.AffCodeEnabled,
 		"code":           user.AffCode,
-		"tier_id":        user.AffTierID,
+		"tier_id":        tierID,
+		"tier_override":  user.AffTierOverride,
 		"tier_name":      "",
 		"referred_count": referredCount,
 		"rewarded_count": rewards.Recipients,

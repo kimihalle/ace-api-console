@@ -323,6 +323,10 @@ func is64BitIntegerType(dbType common.DatabaseType, dataType string) bool {
 }
 
 func migrateDB() error {
+	// The new override column distinguishes per-user tiers from the legacy
+	// registration-time copy of the global default. Backfill only when adding
+	// the column so later default changes never reclassify inherited users.
+	needsAffTierOverrideMigration := !DB.Migrator().HasColumn(&User{}, "aff_tier_override")
 	if err := migrateTokenKeyUniqueness(DB); err != nil {
 		return err
 	}
@@ -388,6 +392,11 @@ func migrateDB() error {
 	)
 	if err != nil {
 		return err
+	}
+	if needsAffTierOverrideMigration {
+		if err := migrateLegacyAffTierOverrides(DB); err != nil {
+			return fmt.Errorf("migrate legacy invitation tiers: %w", err)
+		}
 	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err

@@ -350,11 +350,18 @@ export function PromotionSettingsSection() {
                 </SelectContent>
               </Select>
               {settingsDraft.default_tier_id > 0 && (
-                <p className='text-muted-foreground text-xs'>
-                  {t(
-                    'The current default tier cannot be deleted. Select another enabled tier and save settings first.'
-                  )}
-                </p>
+                <div className='space-y-1'>
+                  <p className='text-muted-foreground text-xs'>
+                    {t(
+                      'All users follow this tier unless a tier is explicitly assigned to their invitation code. This applies to existing users and new registrations.'
+                    )}
+                  </p>
+                  <p className='text-muted-foreground text-xs'>
+                    {t(
+                      'The current default tier cannot be deleted. Select another enabled tier and save settings first.'
+                    )}
+                  </p>
+                </div>
               )}
               {enabledTiers.length === 0 && (
                 <div className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-3'>
